@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BUILD } from "@/lib/build";
+import PulsanteAggiorna from "@/components/ui/PulsanteAggiorna";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -90,6 +91,7 @@ export default function Sidebar() {
           </div>
         </div>
         <div className="xl:hidden text-center font-mono text-[10px] text-[#9FB0C8] mb-1">build {BUILD}</div>
+        <PulsanteAggiorna />
         <button
           onClick={handleLogout}
           aria-label="Esci"
