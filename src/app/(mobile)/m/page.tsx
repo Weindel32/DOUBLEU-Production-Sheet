@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { PackagePlus, Tag, Receipt, Calculator, Palette, ChevronRight, BookOpen, Factory } from "lucide-react";
 import Testata from "@/components/mobile/Testata";
 import { BUILD } from "@/lib/build";
+import PulsanteAggiorna from "@/components/ui/PulsanteAggiorna";
 import { datiHomeMobile } from "@/lib/dashboard";
 
 const AZIONI = [
@@ -77,6 +78,7 @@ export default function MobileHome() {
           </span>
         </Link>
 
+        <PulsanteAggiorna variante="chiaro" />
         <p className="text-center font-mono text-xs text-[#5F6878] pt-1">build {BUILD}</p>
       </div>
     </>
