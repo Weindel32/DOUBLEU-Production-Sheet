@@ -7,6 +7,8 @@ const PUBBLICI = ["/login", "/api/login"];
 export async function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   if (PUBBLICI.includes(pathname)) return NextResponse.next();
+  // Connettore MCP (Claude, ChatGPT): niente cookie, si autentica da sé con il codice di accesso.
+  if (pathname === "/api/mcp" || pathname.startsWith("/api/mcp/")) return NextResponse.next();
 
   if (await sessioneValida(req.cookies.get(COOKIE_SESSIONE)?.value)) return NextResponse.next();
 
