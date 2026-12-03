@@ -56,7 +56,7 @@ const capiAcquistatiTesto = (rr: { capi: number | null; linea: string | null }[]
  * Ordini in lavorazione con le loro schede: avanzamento, cose da fare, solleciti.
  * È la parte comune a Dashboard e Home del telefono, così i numeri sono gli stessi; non tocca i materiali.
  */
-async function ordiniInLavorazione() {
+async function ordiniInLavorazione(salva = true) {
   const [ordini, schedeRows] = await Promise.all([
     ordiniOrderApp(),
     prisma.scheda.findMany({ where: { tipo: { notIn: TIPI_COSTO_DB } }, orderBy: { updatedAt: "desc" } }),
@@ -179,7 +179,8 @@ async function ordiniInLavorazione() {
     };
   });
 
-  await Promise.all([salvaRicollegamenti(ricollegamenti), salvaFasiAcquistati(ricollegamenti)]);
+  // Il connettore MCP legge e basta (salva = false): i ricollegamenti li fa l'app alla prossima apertura.
+  if (salva) await Promise.all([salvaRicollegamenti(ricollegamenti), salvaFasiAcquistati(ricollegamenti)]);
   return { ordini, schedeRows, attiviIds, preventivi, ordiniVista, azioni, schedeAttive };
 }
 
@@ -189,9 +190,9 @@ export async function datiHomeMobile() {
   return { ordini: ordiniVista, solleciti: azioni.filter((a) => a.tipo === "fermo" || a.tipo === "fornitore").sort(perUrgenza) };
 }
 
-export async function datiDashboard() {
+export async function datiDashboard({ salva = true }: { salva?: boolean } = {}) {
   const [base, materiali, voci] = await Promise.all([
-    ordiniInLavorazione(),
+    ordiniInLavorazione(salva),
     prisma.materiale.findMany(),
     prisma.coloreFornitore.findMany(),
   ]);
