@@ -1,8 +1,10 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
-import { Receipt } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Receipt, Trash2 } from "lucide-react";
+import { useConferma } from "@/components/ui/Conferma";
 import { GIORNI_SOLLECITO, type VoceStato } from "@/lib/fasi";
 
 /**
@@ -68,13 +70,13 @@ export function useFiltroStato(voci: VoceStato[], memoria?: string) {
   return [valore, cambia] as const;
 }
 
-/** Articoli spuntati nell'ordine, per il conto da pagare. Le caselle sono nelle righe rese dal server. */
+/** Articoli spuntati nel blocco: per il conto da pagare o per eliminarli insieme. Le caselle sono nelle righe rese dal server. */
 const Selezione = createContext<{
   scelti: Set<string>;
   cambia: (id: string) => void;
 } | null>(null);
 
-/** Casella di una riga: c'è solo dentro un ordine collegato all'Order App (il conto vive sull'ordine). */
+/** Casella di una riga: c'è in ogni blocco dell'elenco schede produzione. */
 export function CasellaScheda({ id, nome }: { id: string; nome: string }) {
   const ctx = useContext(Selezione);
   if (!ctx) return null;
@@ -88,7 +90,7 @@ export function CasellaScheda({ id, nome }: { id: string; nome: string }) {
 
 /**
  * Desktop: le righe della tabella arrivano dal server con data-stato; qui si nascondono quelle degli altri stati
- * (i chip compaiono solo con almeno due stati). Con l'ordine collegato, gli articoli spuntati aprono il conto.
+ * (i chip compaiono solo con almeno due stati). Gli articoli spuntati si eliminano insieme; con l'ordine collegato aprono anche il conto.
  */
 export default function BloccoFiltrabile({ voci, righe, ordineId, children }: {
   voci: VoceStato[];
@@ -118,16 +120,39 @@ export default function BloccoFiltrabile({ voci, righe, ordineId, children }: {
     ? `/schede/ordine/${encodeURIComponent(ordineId)}/conto?schede=${validi.map((r) => encodeURIComponent(r.id)).join(",")}`
     : null;
 
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [eliminando, setEliminando] = useState(false);
+  const { chiedi, avvisa, elemento } = useConferma();
+
+  const eliminaScelti = async () => {
+    const n = validi.length;
+    if (!(await chiedi({
+      titolo: `Eliminare ${n} ${n === 1 ? "scheda" : "schede"}?`,
+      testo: "L'operazione non è reversibile.",
+      conferma: "Elimina",
+      delicata: true,
+    }))) return;
+    setEliminando(true);
+    const esiti = await Promise.all(validi.map((r) => fetch(`/api/schede/${r.id}`, { method: "DELETE" }).then((res) => res.ok).catch(() => false)));
+    setEliminando(false);
+    const falliti = esiti.filter((ok) => !ok).length;
+    setScelti(new Set());
+    if (falliti) await avvisa(`${falliti} ${falliti === 1 ? "scheda non eliminata" : "schede non eliminate"}`, "Controlla la connessione e riprova.");
+    startTransition(() => router.refresh());
+  };
+
   return (
-    <Selezione.Provider value={ordineId ? ctx : null}>
+    <Selezione.Provider value={ctx}>
+      {elemento}
       <div data-filtro-stati={id}>
         {valore && <style>{`[data-filtro-stati="${id}"] [data-stato]:not([data-stato="${valore}"]){display:none}`}</style>}
-        {(voci.length >= 2 || ordineId) && (
+        {(voci.length >= 2 || righe.length >= 2) && (
           <div className="px-5 py-3 border-b border-[#EFEBE2] flex flex-wrap items-center gap-x-4 gap-y-2">
             <div className="flex-1 min-w-0">
               {voci.length >= 2 && <ChipStati voci={voci} totale={righe.length} valore={valore} onChange={setValore} />}
             </div>
-            {ordineId && (
+            {righe.length >= 2 && (
               <button type="button" className="h-9 px-3 text-[13px] font-semibold text-[#1F3A68] hover:underline underline-offset-2 whitespace-nowrap"
                 onClick={() => setScelti((prev) => {
                   const next = new Set(prev);
@@ -140,16 +165,20 @@ export default function BloccoFiltrabile({ voci, righe, ordineId, children }: {
           </div>
         )}
         {children}
-        {conto && (
+        {validi.length > 0 && (
           <div className="sticky bottom-0 z-10 px-5 py-3 border-t border-[#E4E0D6] bg-[#0E1B2C] text-white flex flex-wrap items-center gap-3">
             <span className="flex-1 text-sm">
               <strong>{validi.length} {validi.length === 1 ? "articolo selezionato" : "articoli selezionati"}</strong>
               {pezzi > 0 && <span className="text-white/75"> · {pezzi} pz</span>}
             </span>
             <button type="button" onClick={() => setScelti(new Set())} className="h-10 px-3 text-sm text-white/80 hover:text-white">Annulla</button>
-            <Link href={conto} className="h-10 px-4 rounded-lg bg-white text-[#0E1B2C] text-sm font-semibold inline-flex items-center gap-1.5 hover:bg-[#EEF2F8]">
+            <button type="button" onClick={eliminaScelti} disabled={eliminando || pending}
+              className="h-10 px-4 rounded-lg border border-white/30 text-white text-sm font-semibold inline-flex items-center gap-1.5 hover:bg-[#A8461F] hover:border-[#A8461F] disabled:opacity-60">
+              <Trash2 size={15} /> {eliminando ? "Elimino…" : "Elimina"}
+            </button>
+            {conto && <Link href={conto} className="h-10 px-4 rounded-lg bg-white text-[#0E1B2C] text-sm font-semibold inline-flex items-center gap-1.5 hover:bg-[#EEF2F8]">
               <Receipt size={15} /> Conto selezione
-            </Link>
+            </Link>}
           </div>
         )}
       </div>
