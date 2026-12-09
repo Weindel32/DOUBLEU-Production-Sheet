@@ -18,6 +18,8 @@ import { ordiniOrderApp, nomeReferenza } from "@/lib/orderApp";
 import { capiScheda, ETICHETTA_PARTE, partiReferenza, statoReferenza } from "@/lib/referenze";
 import Miniatura from "@/components/ui/Miniatura";
 import ModificaCosti from "@/components/mobile/ModificaCosti";
+import { elencoAttivitaSicuro } from "@/lib/attivitaServer";
+import { RiquadroAttivita } from "@/components/attivita/Attivita";
 
 function Blocco({ titolo, destra, children }: { titolo: string; destra?: ReactNode; children: ReactNode }) {
   return (
@@ -57,10 +59,11 @@ export default async function MobileSchedaDetailPage({ params }: { params: Promi
   if (!scheda) notFound();
   const consumi: ConsumoMateriale[] = scheda.consumoMateriale ? JSON.parse(scheda.consumoMateriale) : [];
   const accessori: { nome: string; quantita: number; prezzoUnitario: number }[] = scheda.accessori ? JSON.parse(scheda.accessori) : [];
-  const [rif, ordini, materiali] = await Promise.all([
+  const [rif, ordini, materiali, attivita] = await Promise.all([
     riferimentoColori(scheda.tessutoPrincipale),
     scheda.ordineOrderAppId ? ordiniOrderApp() : Promise.resolve([]),
     consumi.length ? prisma.materiale.findMany({ where: { id: { in: consumi.map((c) => c.materialeId) } } }) : Promise.resolve([]),
+    elencoAttivitaSicuro({ schedaId: scheda.id }),
   ]);
   const ordine = scheda.ordineOrderAppId ? ordini.find((o) => o.id === scheda.ordineOrderAppId) : undefined;
   const ref = statoReferenza(scheda, ordine?.referenze ?? null);
@@ -119,6 +122,8 @@ export default async function MobileSchedaDetailPage({ params }: { params: Promi
             {ref.tipo === "da-collegare" && <div>Non ancora collegata a una referenza dell&apos;ordine.</div>}
           </div>
         )}
+
+        <RiquadroAttivita iniziali={attivita} schedaId={scheda.id} variante="mobile" />
 
         {scheda.stato === "esecutiva" && (
           <Blocco titolo="Avanzamento produzione">

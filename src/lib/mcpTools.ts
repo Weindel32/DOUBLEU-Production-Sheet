@@ -10,6 +10,8 @@ import { riepilogoScheda } from "@/lib/costiScheda";
 import { prezzoListino } from "@/lib/materiali";
 import { FASI_PRODUZIONE, avanzamento, leggiFasi, statoFase } from "@/lib/fasi";
 import { TIPI_COSTO_DB, MARGINE_MINIMO } from "@/lib/utils";
+import { elencoAttivita } from "@/lib/attivitaServer";
+import { etichettaStato, giorniAllaScadenza, nelFiltro, oggiIso, type AttivitaVista } from "@/lib/attivita";
 
 export class ErroreUtente extends Error {}
 
@@ -20,7 +22,7 @@ export const TOOLS = [
   {
     name: "panoramica",
     title: "Panoramica produzione",
-    description: "Ordini in lavorazione (confermati o in produzione) con consegna, urgenza e avanzamento delle fasi; cose da fare in ordine di urgenza; ordini con margine previsto sotto il minimo; preventivi; tessuto da comprare per fornitore.",
+    description: "Ordini in lavorazione (confermati o in produzione) con consegna, urgenza e avanzamento delle fasi; attività aperte (per oggi, prossime, senza data); cose da fare in ordine di urgenza; ordini con margine previsto sotto il minimo; preventivi; tessuto da comprare per fornitore.",
     inputSchema: { type: "object", properties: {} },
     annotations: SOLA_LETTURA,
   },
@@ -72,6 +74,21 @@ export const TOOLS = [
     title: "Cerca cartamodelli",
     description: "Archivio dei cartamodelli del modellista (codice, descrizione, categoria, fascia) con quante schede li usano. Senza query li elenca tutti.",
     inputSchema: { type: "object", properties: { query: { type: "string", description: "Codice (es. DUSP 09), descrizione o categoria." } } },
+    annotations: SOLA_LETTURA,
+  },
+  {
+    name: "attivita",
+    title: "Attività di produzione",
+    description: "Promemoria scritti a mano su schede e ordini (es. portare materiale al fasonista, verificare un rimborso): titolo, nota, stato (Da fare, In attesa, Completata), scadenza e a quale ordine o scheda si riferiscono. Senza filtri: tutte le aperte, comprese quelle senza data. Sola lettura: si creano e si completano dall'app.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ordine: { ...ORDINE, description: `${ORDINE.description} Include le attività delle schede di quell'ordine.` },
+        scheda: { type: "string", description: "Codice o id di una scheda." },
+        stato: { type: "string", enum: ["aperte", "da_fare", "in_attesa", "completate", "tutte"], description: "Predefinito: aperte (da fare + in attesa)." },
+        scadenza: { type: "string", enum: ["tutte", "oggi", "scadute", "prossimi_7_giorni", "future", "senza_data"], description: "oggi = scadute o in scadenza oggi; prossimi_7_giorni = da oggi a 7 giorni (scadute escluse). Predefinito: tutte, comprese quelle senza data." },
+      },
+    },
     annotations: SOLA_LETTURA,
   },
 ] as const;
@@ -141,6 +158,8 @@ async function panoramica() {
     if (fasi) righe.push(`  Avanzamento: ${fasi}`);
     if (o.fornitore) righe.push(`  Ordine al fornitore: ${o.fornitore.ordinatoIl ? `ordinato il ${dataIt(o.fornitore.ordinatoIl)}` : "da ordinare"}${o.fornitore.arrivatoIl ? `, arrivato il ${dataIt(o.fornitore.arrivatoIl)}` : ""}`);
   }
+
+  righe.push(...(await attivitaPanoramica()));
 
   righe.push(`\nCOSE DA FARE (${d.azioni.length}), per urgenza:`);
   for (const a of d.azioni) righe.push(`- [${a.urgenza}] ${a.testo} — ${a.dettaglio}`);
@@ -381,7 +400,97 @@ async function cercaModelli(args: Record<string, unknown>) {
     .join("\n");
 }
 
+// ─── attività ───────────────────────────────────────────────────
+
+function scadenzaTesto(a: AttivitaVista, oggi: string) {
+  if (!a.scadenza) return "senza data";
+  const g = giorniAllaScadenza(a.scadenza, oggi);
+  const quando = g < 0 ? `scaduta da ${-g} gg` : g === 0 ? "scade oggi" : g === 1 ? "scade domani" : `tra ${g} gg`;
+  return `scadenza ${dataIt(a.scadenza)} (${a.stato === "completata" ? "completata" : quando})`;
+}
+
+function rigaAttivita(a: AttivitaVista, oggi: string) {
+  const righe = [`- [${etichettaStato(a.stato)}] ${a.titolo} · ${scadenzaTesto(a, oggi)}${a.completataIl ? ` · completata il ${dataIt(a.completataIl)}` : ""}`];
+  if (a.nota) righe.push(`  Nota: ${a.nota.replace(/\s*\n\s*/g, " / ")}`);
+  const rif = [
+    a.ordineId ? `ordine ${a.ordineId}${a.cliente ? ` · ${a.cliente}` : ""}${a.statoOrdine ? ` (${a.statoOrdine})` : ""}` : a.cliente,
+    a.scheda ? `scheda ${a.scheda.codice} · ${a.scheda.nomeArticolo} (id ${a.scheda.id})` : "sull'ordine",
+  ].filter(Boolean).join(" · ");
+  righe.push(`  Riferimento: ${rif}`);
+  return righe.join("\n");
+}
+
+async function attivita(args: Record<string, unknown>) {
+  const stato = pulisci(args.stato) || "aperte";
+  const scadenza = pulisci(args.scadenza) || "tutte";
+  if (!["aperte", "da_fare", "in_attesa", "completate", "tutte"].includes(stato)) throw new ErroreUtente(`Stato non valido: ${stato}.`);
+  if (!["tutte", "oggi", "scadute", "prossimi_7_giorni", "future", "senza_data"].includes(scadenza)) throw new ErroreUtente(`Filtro scadenza non valido: ${scadenza}.`);
+
+  let ordineId: string | undefined;
+  if (pulisci(args.ordine)) {
+    try {
+      ordineId = (await trovaOrdine(args.ordine)).id;
+    } catch (err) {
+      // Order App non raggiungibile: vale anche il codice esatto di un ordine con attività.
+      const conAttivita = await prisma.attivita.findFirst({ where: { ordineOrderAppId: { equals: pulisci(args.ordine), mode: "insensitive" } }, select: { ordineOrderAppId: true } });
+      if (!conAttivita?.ordineOrderAppId) throw err;
+      ordineId = conAttivita.ordineOrderAppId;
+    }
+  }
+  let schedaId: string | undefined;
+  if (pulisci(args.scheda)) {
+    const chiave = pulisci(args.scheda);
+    const s = (await prisma.scheda.findUnique({ where: { id: chiave }, select: { id: true } })) ??
+      (await prisma.scheda.findFirst({ where: { codice: { equals: chiave, mode: "insensitive" } }, select: { id: true } }));
+    if (!s) throw new ErroreUtente(`Scheda "${chiave}" non trovata: usa cerca_schede.`);
+    schedaId = s.id;
+  }
+
+  const oggi = oggiIso();
+  const elenco = (await elencoAttivita({ ordineId, schedaId, soloAperte: stato === "aperte" || stato === "da_fare" || stato === "in_attesa" }))
+    .filter((a) => stato === "aperte" || stato === "tutte" || (stato === "completate" ? a.stato === "completata" : a.stato === stato))
+    .filter((a) => {
+      if (scadenza === "tutte") return true;
+      if (scadenza === "senza_data") return !a.scadenza;
+      if (!a.scadenza) return false;
+      const g = giorniAllaScadenza(a.scadenza, oggi);
+      return scadenza === "oggi" ? g <= 0 : scadenza === "scadute" ? g < 0 : scadenza === "prossimi_7_giorni" ? g >= 0 && g <= 7 : g > 0;
+    });
+
+  const filtri = [ordineId && `ordine ${ordineId}`, schedaId && `scheda ${pulisci(args.scheda)}`, `stato ${stato}`, scadenza !== "tutte" && `scadenza ${scadenza}`].filter(Boolean).join(", ");
+  if (!elenco.length) return `Oggi è il ${dataIt(oggi)}. Nessuna attività (${filtri}).`;
+  return `Oggi è il ${dataIt(oggi)}. ${elenco.length} attività (${filtri}), prima le scadenze più vicine, poi quelle senza data:\n` +
+    elenco.map((a) => rigaAttivita(a, oggi)).join("\n");
+}
+
+/** Riepilogo per la panoramica: per oggi (scadute comprese), in attesa, senza data, prossime. Null se non leggibili. */
+async function attivitaPanoramica(): Promise<string[]> {
+  let elenco: AttivitaVista[];
+  try {
+    elenco = await elencoAttivita();
+  } catch (err) {
+    console.error("mcp: attività non leggibili", err);
+    return ["\nATTIVITÀ: non leggibili ora."];
+  }
+  const oggi = oggiIso();
+  const r = [`\nATTIVITÀ APERTE (${elenco.length}) — promemoria scritti a mano; dettagli e filtri con il tool attivita:`];
+  if (!elenco.length) r.push("- nessuna");
+  const gruppi: [string, AttivitaVista[]][] = [
+    ["Per oggi (scadute comprese)", elenco.filter((a) => nelFiltro(a, "oggi", oggi))],
+    ["Prossime", elenco.filter((a) => nelFiltro(a, "prossime", oggi))],
+    ["Senza data", elenco.filter((a) => nelFiltro(a, "senza_data", oggi))],
+  ];
+  for (const [titolo, aa] of gruppi) {
+    if (!aa.length) continue;
+    r.push(`${titolo} (${aa.length}):`);
+    for (const a of aa.slice(0, 20)) r.push(rigaAttivita(a, oggi));
+    if (aa.length > 20) r.push(`  … e altre ${aa.length - 20}`);
+  }
+  return r;
+}
+
 const ESECUTORI: Record<string, (args: Record<string, unknown>) => Promise<string>> = {
+  attivita,
   panoramica,
   cerca_schede: cercaSchede,
   leggi_scheda: leggiScheda,

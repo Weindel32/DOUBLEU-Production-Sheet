@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef, useEffect, useMemo } from "react";
+import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, FileDown, Copy, CheckCircle, Trash2, Loader2, Save, AlertCircle, PackagePlus, ArrowUpRight } from "lucide-react";
@@ -49,6 +50,8 @@ interface Props {
   collegateAltrove?: string[];
   /** Capi della referenza nell'ordine: stima per costi e acquisti finché la scheda non ha le taglie. */
   capiOrdine?: number | null;
+  /** Riquadro delle attività della scheda (solo schede di produzione). */
+  attivita?: ReactNode;
 }
 
 const SEZIONI = [
@@ -65,7 +68,7 @@ const STATI_OPZIONI = STATI_SCHEDA.map((s) => ({ value: s.value, label: s.label 
 
 const RIEPILOGO_VUOTO: RiepilogoCosti = { materiali: 0, accessori: 0, lavorazioni: 0, totale: 0 };
 
-export default function SchedaDetail({ scheda, clientiDisponibili, loghiDisponibili, materialiDisponibili, origine, ordiniCollegati = [], modelli = [], vociColori = [], clientiOrderApp = [], ordiniOrderApp = [], referenzeOrdine = null, collegateAltrove = [], capiOrdine = null }: Props) {
+export default function SchedaDetail({ scheda, clientiDisponibili, loghiDisponibili, materialiDisponibili, origine, ordiniCollegati = [], modelli = [], vociColori = [], clientiOrderApp = [], ordiniOrderApp = [], referenzeOrdine = null, collegateAltrove = [], capiOrdine = null, attivita }: Props) {
   const router = useRouter();
   const tipo = normalizzaTipo(scheda.tipo);
   const isCosto = tipo === "costo";
@@ -308,6 +311,8 @@ export default function SchedaDetail({ scheda, clientiDisponibili, loghiDisponib
               <AvvisiReferenza scheda={scheda} referenze={referenzeOrdine} collegateAltrove={collegateAltrove}
                 quantita={quantita as Record<string, number>} onSave={handleSave} onCreaBambino={() => copia("bambino")} />
             )}
+
+            {!isCosto && attivita}
 
             {/* Le fasi partono quando la scheda è esecutiva: in bozza non è ancora in produzione. */}
             {!isCosto && statoCorrente === "esecutiva" && (
