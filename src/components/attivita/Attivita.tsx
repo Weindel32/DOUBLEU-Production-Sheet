@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Plus, ChevronRight, Hourglass, Trash2, ListTodo } from "lucide-react";
+import { Check, Plus, ChevronRight, Hourglass, Trash2, ListTodo, BellPlus, CircleCheck } from "lucide-react";
 import PannelloBasso from "@/components/ui/PannelloBasso";
 import {
-  FILTRI_ATTIVITA, STATI_ATTIVITA, aperta, giorniAllaScadenza, hrefCollegamento, nelFiltro, oggiIso, perScadenza, testoCollegamento, testoScadenza,
+  FILTRI_ATTIVITA, STATI_ATTIVITA, aperta, datiPromemoria, giorniAllaScadenza, hrefCollegamento, nelFiltro, oggiIso, perScadenza, testoCollegamento, testoScadenza, urlPromemoria,
   type AttivitaVista, type FiltroAttivita, type StatoAttivita, type Variante,
 } from "@/lib/attivita";
 
@@ -64,6 +64,38 @@ function Riga({ a, oggi, onSpunta, onApri, collegamento, variante }: {
   );
 }
 
+// ─── Promemoria di Apple ────────────────────────────────────────
+
+/** iPhone, iPad o Mac: dove c'è l'app Comandi. Letto dopo il montaggio (niente differenze col server). */
+function useApple() {
+  const [apple, setApple] = useState<{ telefono: boolean } | null>(null);
+  useEffect(() => {
+    const ua = navigator.userAgent;
+    const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- serve il browser: sul server non si sa
+    if (ios || /Macintosh/.test(ua)) setApple({ telefono: /iPhone|iPod/.test(ua) });
+  }, []);
+  return apple;
+}
+
+/** Apre il Comando rapido "DOUBLEU Promemoria" con i dati dell'attività; sotto, il link alle istruzioni. */
+function PulsantePromemoria({ a, telefono, principale = false }: { a: AttivitaVista; telefono: boolean; principale?: boolean }) {
+  const href = hrefCollegamento(a, telefono ? "mobile" : "desktop");
+  const url = urlPromemoria(datiPromemoria(a, href ? `${window.location.origin}${href}` : window.location.origin));
+  return (
+    <div className="space-y-1.5">
+      <a href={url}
+        className={`w-full h-12 rounded-xl text-[15px] font-semibold inline-flex items-center justify-center gap-2 ${principale ? "bg-[#0E1B2C] text-white active:bg-[#1F3A68]" : "border border-[#D6D1C4] bg-white text-[#0E1B2C] active:bg-[#FBFAF7]"}`}>
+        <BellPlus size={18} /> Aggiungi a Promemoria
+      </a>
+      <p className="text-center text-[12px] text-[#5F6878]">
+        {a.scadenza ? "Con avviso alle 9:00 del giorno di scadenza. " : "Senza data: promemoria senza avviso. "}
+        <Link href="/m/attivita/promemoria" className="underline underline-offset-2">Come si imposta</Link>
+      </p>
+    </div>
+  );
+}
+
 // ─── pannello aggiungi / modifica ───────────────────────────────
 
 const dopoGiorni = (oggi: string, g: number) => {
@@ -76,9 +108,12 @@ function Pannello({ attivita, oggi, onChiudi, onSalva, onElimina }: {
   attivita: AttivitaVista | null;
   oggi: string;
   onChiudi: () => void;
-  onSalva: (dati: { titolo: string; nota: string; scadenza: string; stato: StatoAttivita }) => Promise<void>;
+  /** Restituisce l'attività salvata: dopo una creazione si può mandare a Promemoria. */
+  onSalva: (dati: { titolo: string; nota: string; scadenza: string; stato: StatoAttivita }) => Promise<AttivitaVista>;
   onElimina?: () => Promise<void>;
 }) {
+  const apple = useApple();
+  const [creata, setCreata] = useState<AttivitaVista | null>(null);
   const [titolo, setTitolo] = useState(attivita?.titolo ?? "");
   const [nota, setNota] = useState(attivita?.nota ?? "");
   const [scadenza, setScadenza] = useState(attivita?.scadenza ?? "");
@@ -88,12 +123,13 @@ function Pannello({ attivita, oggi, onChiudi, onSalva, onElimina }: {
   const [esci, setEsci] = useState(false);
   const [confermaElimina, setConfermaElimina] = useState(false);
 
-  const esegui = async (azione: () => Promise<void>) => {
+  const esegui = async (azione: () => Promise<unknown>, dopo?: (r: unknown) => boolean) => {
     setSalvando(true);
     setErrore(null);
     try {
-      await azione();
-      setEsci(true);
+      const r = await azione();
+      // dopo() può tenere aperto il pannello (es. conferma con "Aggiungi a Promemoria").
+      if (!dopo?.(r)) setEsci(true);
     } catch (e) {
       setErrore((e as Error).message);
     } finally {
@@ -103,11 +139,30 @@ function Pannello({ attivita, oggi, onChiudi, onSalva, onElimina }: {
   const salva = (e: React.FormEvent) => {
     e.preventDefault();
     if (!titolo.trim()) { setErrore("Scrivi cosa c'è da fare"); return; }
-    esegui(() => onSalva({ titolo, nota, scadenza, stato }));
+    // Nuova attività su un dispositivo Apple: il pannello resta aperto con la conferma e il pulsante Promemoria.
+    esegui(() => onSalva({ titolo, nota, scadenza, stato }), (r) => {
+      if (attivita || !apple) return false;
+      setCreata(r as AttivitaVista);
+      return true;
+    });
   };
 
   const rapide = [{ label: "Oggi", v: oggi }, { label: "Domani", v: dopoGiorni(oggi, 1) }, { label: "Tra 7 giorni", v: dopoGiorni(oggi, 7) }, { label: "Nessuna", v: "" }];
   const campo = "w-full border border-[#D6D1C4] rounded-xl px-3 text-[16px] bg-white focus:outline-none focus:border-[#1F3A68]";
+
+  if (creata && apple) return (
+    <PannelloBasso titolo="Attività aggiunta" onChiudi={onChiudi} chiudi={esci}>
+      <div className="max-w-xl mx-auto space-y-4 pt-1 pb-2">
+        <p className="flex items-start gap-2 text-[15px] text-[#1D6B4A]">
+          <CircleCheck size={20} className="flex-shrink-0 mt-0.5" />
+          <span><span className="font-semibold">{creata.titolo}</span>{creata.scadenza ? ` · ${testoScadenza(creata.scadenza, oggi)}` : ""}</span>
+        </p>
+        <PulsantePromemoria a={creata} telefono={apple.telefono} principale />
+        <button type="button" onClick={() => setEsci(true)}
+          className="w-full h-12 rounded-xl border border-[#D6D1C4] bg-white text-[15px] font-semibold text-[#0E1B2C]">Fatto</button>
+      </div>
+    </PannelloBasso>
+  );
 
   return (
     <PannelloBasso titolo={attivita ? "Modifica attività" : "Nuova attività"} onChiudi={onChiudi} chiudi={esci}>
@@ -146,6 +201,8 @@ function Pannello({ attivita, oggi, onChiudi, onSalva, onElimina }: {
           className="w-full h-12 rounded-xl bg-[#0E1B2C] text-white text-[16px] font-semibold disabled:opacity-60 active:bg-[#1F3A68]">
           {salvando ? "Salvataggio…" : attivita ? "Salva" : "Aggiungi"}
         </button>
+        {/* Promemoria con i dati salvati (non quelli in modifica): prima si salva, poi si manda. */}
+        {attivita && apple && aperta(attivita) && <PulsantePromemoria a={attivita} telefono={apple.telefono} />}
         {onElimina && (confermaElimina ? (
           <div className="flex gap-2">
             <button type="button" onClick={() => setConfermaElimina(false)} className="flex-1 h-12 rounded-xl border border-[#D6D1C4] bg-white text-[15px]">Annulla</button>
@@ -162,7 +219,14 @@ function Pannello({ attivita, oggi, onChiudi, onSalva, onElimina }: {
 
 // ─── stato condiviso: elenco locale + salvataggi ────────────────
 
-function useAttivita(iniziali: AttivitaVista[], collegamento: { schedaId?: string; ordineId?: string }) {
+/** A cosa appartengono le attività nuove di un riquadro (per mostrarle e mandarle a Promemoria). */
+export interface Contesto {
+  scheda?: { id: string; codice: string; nomeArticolo: string } | null;
+  ordineId?: string | null;
+  cliente?: string | null;
+}
+
+function useAttivita(iniziali: AttivitaVista[], collegamento: { schedaId?: string; ordineId?: string }, contesto: Contesto = {}) {
   const router = useRouter();
   const [elenco, setElenco] = useState(iniziali);
   const [pannello, setPannello] = useState<{ attivita: AttivitaVista | null } | null>(null);
@@ -196,18 +260,22 @@ function useAttivita(iniziali: AttivitaVista[], collegamento: { schedaId?: strin
     }
   };
 
-  const salva = async (a: AttivitaVista | null, dati: { titolo: string; nota: string; scadenza: string; stato: StatoAttivita }) => {
+  const salva = async (a: AttivitaVista | null, dati: { titolo: string; nota: string; scadenza: string; stato: StatoAttivita }): Promise<AttivitaVista> => {
+    let vista: AttivitaVista;
     if (a) {
       const r = await chiama(`/api/attivita/${a.id}`, "PATCH", dati);
-      aggiorna(a.id, { titolo: r.titolo, nota: r.nota, scadenza: r.scadenza, stato: r.stato });
+      vista = { ...a, titolo: r.titolo, nota: r.nota, scadenza: r.scadenza, stato: r.stato };
+      aggiorna(a.id, vista);
     } else {
       const r = await chiama("/api/attivita", "POST", { ...dati, ...collegamento });
-      setElenco((l) => [...l, {
+      vista = {
         id: r.id, titolo: r.titolo, nota: r.nota, scadenza: r.scadenza, stato: r.stato, completataIl: null,
-        scheda: null, ordineId: collegamento.ordineId ?? null, cliente: null, statoOrdine: null,
-      }].sort(perScadenza));
+        scheda: contesto.scheda ?? null, ordineId: contesto.ordineId ?? collegamento.ordineId ?? null, cliente: contesto.cliente ?? null, statoOrdine: null,
+      };
+      setElenco((l) => [...l, vista].sort(perScadenza));
     }
     router.refresh();
+    return vista;
   };
 
   const elimina = async (a: AttivitaVista) => {
@@ -227,17 +295,19 @@ const NESSUNA: AttivitaVista[] = [];
  * Attività di una scheda o di un ordine, con "Aggiungi attività". Mostra le aperte;
  * quelle completate qui restano barrate fino al prossimo caricamento.
  */
-export function RiquadroAttivita({ iniziali, schedaId, ordineId, variante, titolo = "Attività", nota }: {
+export function RiquadroAttivita({ iniziali, schedaId, ordineId, contesto, variante, titolo = "Attività", nota }: {
   iniziali: AttivitaVista[] | null;
   schedaId?: string;
   ordineId?: string;
+  /** Scheda, ordine e club delle attività nuove (riferimento nel promemoria). */
+  contesto?: Contesto;
   variante: Variante;
   titolo?: string;
   /** Riga sotto il titolo (es. sul consuntivo: non entra nei costi). */
   nota?: string;
 }) {
   const oggi = oggiIso();
-  const s = useAttivita(iniziali ?? NESSUNA, { schedaId, ordineId });
+  const s = useAttivita(iniziali ?? NESSUNA, { schedaId, ordineId }, contesto);
   const aperte = s.elenco.filter(aperta).length;
 
   return (

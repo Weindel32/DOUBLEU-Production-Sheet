@@ -123,7 +123,8 @@ export default async function MobileSchedaDetailPage({ params }: { params: Promi
           </div>
         )}
 
-        <RiquadroAttivita iniziali={attivita} schedaId={scheda.id} variante="mobile" />
+        <RiquadroAttivita iniziali={attivita} schedaId={scheda.id} variante="mobile"
+          contesto={{ scheda: { id: scheda.id, codice: scheda.codice, nomeArticolo: scheda.nomeArticolo }, ordineId: scheda.ordineOrderAppId, cliente: ordine?.cliente ?? scheda.cliente?.nome ?? null }} />
 
         {scheda.stato === "esecutiva" && (
           <Blocco titolo="Avanzamento produzione">
