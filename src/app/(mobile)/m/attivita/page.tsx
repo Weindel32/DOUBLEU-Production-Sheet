@@ -5,6 +5,7 @@ import { elencoAttivitaSicuro } from "@/lib/attivitaServer";
 import { FILTRI_ATTIVITA, type FiltroAttivita } from "@/lib/attivita";
 import { ordiniOrderApp } from "@/lib/orderApp";
 import { statoOrdine } from "@/lib/utils";
+import NotificheAttivita from "@/components/attivita/Notifiche";
 
 /**
  * Cose da fare dal telefono: tutte le attività aperte con i filtri; con ?ordine=… le attività di un
@@ -42,7 +43,8 @@ export default async function AttivitaMobile({ searchParams }: { searchParams: P
   return (
     <>
       <Testata indietro="/m" sopra="Double U" titolo="Cose da fare" />
-      <div className="px-4 pb-6">
+      <div className="px-4 pb-6 space-y-3">
+        <NotificheAttivita />
         {elenco === null
           ? <p role="alert" className="bg-white border border-[#F2D2C1] rounded-2xl p-4 text-[14px] text-[#A8461F]">Attività non disponibili ora: riprova tra poco.</p>
           : <CoseDaFare iniziali={elenco} variante="mobile" filtroIniziale={f} />}

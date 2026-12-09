@@ -254,3 +254,15 @@ model Attivita {
   @@index([schedaId])
   @@index([ordineOrderAppId])
 }
+
+// Telefoni (o computer) a cui mandare le notifiche delle attività: un'iscrizione Web Push per dispositivo.
+// Le chiavi servono a cifrare il messaggio per quel dispositivo; nessun dato personale.
+model IscrizionePush {
+  id        String   @id @default(cuid())
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  etichetta String? // es. "iPhone", per riconoscerla
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}

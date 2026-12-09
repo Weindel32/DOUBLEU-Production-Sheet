@@ -133,3 +133,34 @@ export function leggiAttivita(body: Record<string, unknown>, parziale = false) {
   }
   return { dati } as const;
 }
+
+// ─── notifiche del mattino ──────────────────────────────────────
+
+export interface Notifica { titolo: string; testo: string; url: string; tag: string }
+
+/** Oltre questo numero le attività del giorno arrivano in un'unica notifica di riepilogo. */
+export const MAX_NOTIFICHE_SINGOLE = 4;
+
+/**
+ * Notifiche del mattino: una per ogni attività aperta scaduta o in scadenza oggi (In attesa comprese),
+ * con link alla scheda o all'ordine sul telefono; oltre MAX_NOTIFICHE_SINGOLE, le altre in un riepilogo.
+ */
+export function notificheDelGiorno(elenco: AttivitaVista[], oggi = oggiIso()): Notifica[] {
+  const perOggi = elenco.filter((a) => nelFiltro(a, "oggi", oggi)).sort(perScadenza);
+  const singole = perOggi.length > MAX_NOTIFICHE_SINGOLE ? perOggi.slice(0, MAX_NOTIFICHE_SINGOLE - 1) : perOggi;
+  const resto = perOggi.slice(singole.length);
+  const out: Notifica[] = singole.map((a) => ({
+    titolo: a.titolo,
+    testo: [testoScadenza(a.scadenza, oggi) + (a.stato === "in_attesa" ? " · in attesa" : ""), testoCollegamento(a)].filter(Boolean).join(" · "),
+    url: hrefCollegamento(a, "mobile") ?? "/m/attivita",
+    tag: `attivita-${a.id}`,
+  }));
+  if (resto.length)
+    out.push({
+      titolo: `Altre ${resto.length} attività per oggi`,
+      testo: resto.map((a) => a.titolo).join(" · "),
+      url: "/m/attivita?filtro=oggi",
+      tag: "attivita-riepilogo",
+    });
+  return out;
+}
