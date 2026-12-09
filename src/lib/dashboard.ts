@@ -41,6 +41,8 @@ export interface AzioneDaFare {
   dettaglio: string;
   href: string;
   urgenza: Urgenza;
+  /** Ordine a cui si riferisce (assente per i materiali). */
+  ordineId?: string;
 }
 
 const PESO_URGENZA: Record<Urgenza, number> = { scaduto: 0, preavviso: 1, ok: 2, "senza-data": 3 };
@@ -77,6 +79,7 @@ async function ordiniInLavorazione(salva = true) {
   const schedeAttive: { s: (typeof schedeRows)[number]; ordine: OrdineOrderApp }[] = [];
 
   const ordiniVista = attivi.map(({ o, giorni }) => {
+    const primaAzione = azioni.length;
     const preavviso = o.preavviso ?? PREAVVISO_DEFAULT;
     const urgenza: Urgenza = giorni === null ? "senza-data" : giorni < 0 ? "scaduto" : giorni <= preavviso ? "preavviso" : "ok";
     const mie = schedeRows.filter((s) => s.ordineOrderAppId === o.id);
@@ -158,6 +161,8 @@ async function ordiniInLavorazione(salva = true) {
       });
     }
 
+    for (const a of azioni.slice(primaAzione)) a.ordineId = o.id;
+
     // Avanzamento reale dalle fasi delle schede esecutive: tempo trascorso (o impiegato) e dove sono i capi.
     const fasiEsecutive = valide.filter(({ s }) => s.stato === "esecutiva").map(({ s }) => leggiFasi(s.fasi));
     const bozze = valide.filter(({ s }) => s.stato !== "esecutiva").length;
@@ -188,6 +193,15 @@ async function ordiniInLavorazione(salva = true) {
 export async function datiHomeMobile() {
   const { ordiniVista, azioni } = await ordiniInLavorazione();
   return { ordini: ordiniVista, solleciti: azioni.filter((a) => a.tipo === "fermo" || a.tipo === "fornitore").sort(perUrgenza) };
+}
+
+/**
+ * Cose da fare: ordini in lavorazione e cose calcolate dall'app (solleciti, schede mancanti…), senza
+ * materiali e margini. Solo lettura (salva = false): aprire la lista non cambia nessuna scheda.
+ */
+export async function datiCoseDaFare() {
+  const { ordini, ordiniVista, azioni } = await ordiniInLavorazione(false);
+  return { ordini, ordiniVista, azioni: azioni.sort(perUrgenza) };
 }
 
 export async function datiDashboard({ salva = true }: { salva?: boolean } = {}) {
