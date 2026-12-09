@@ -91,7 +91,7 @@ export async function caricaCoseDaFare() {
     avanzamento: o.avanzamentoFasi.tempo?.chiuso ? "" : o.avanzamentoFasi.riepilogo,
   }));
   const azioni: AzioneCdf[] = (prod?.azioni ?? []).map((a) => ({
-    tipo: a.tipo, testo: a.testo, dettaglio: a.dettaglio, href: a.href, urgenza: a.urgenza, ordineId: a.ordineId ?? null,
+    tipo: a.tipo, testo: a.testo, dettaglio: a.dettaglio, href: a.href, urgenza: a.urgenza, ordineId: a.ordineId ?? null, fermo: a.fermo ?? null,
   }));
   // Nuova attività: prima gli ordini in lavorazione, poi gli altri ancora vivi (es. consegna parziale, preventivi).
   const inLavorazione = new Set(ordini.map((o) => o.id));

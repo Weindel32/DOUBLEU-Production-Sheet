@@ -26,12 +26,20 @@ export interface AzioneCdf {
   href: string;
   urgenza: UrgenzaOrdine;
   ordineId: string | null;
+  /** Solo per gli articoli fermi: dove sono fermi e da quanti giorni. */
+  fermo?: { articolo: string; stato: string; giorni: number } | null;
+}
+
+/** Articoli fermi nello stesso stato (es. tutti al cartamodello), il più vecchio per primo. */
+export interface GruppoFermi {
+  stato: string;
+  articoli: { articolo: string; giorni: number; href: string }[];
 }
 
 export type Voce =
   | { tipo: "attivita"; a: AttivitaVista }
   | { tipo: "consegna"; o: OrdineCdf }
-  | { tipo: "app"; chiave: string; testo: string; dettaglio: string; href: string; righe: string[] };
+  | { tipo: "app"; chiave: string; testo: string; dettaglio: string; href: string; righe: string[]; fermi?: GruppoFermi[] };
 
 export interface Sezione {
   chiave: string;
@@ -64,6 +72,21 @@ export function hrefApp(href: string, v: Variante) {
 }
 
 /**
+ * Solleciti raggruppati per stato: prima lo stato con l'articolo fermo da più tempo, e dentro
+ * ogni stato il più vecchio per primo. Senza i dati strutturati (versioni vecchie) un gruppo solo.
+ */
+export function gruppiFermi(azioni: AzioneCdf[], v: Variante): GruppoFermi[] {
+  const perStato = new Map<string, GruppoFermi["articoli"]>();
+  for (const a of azioni) {
+    const stato = a.fermo?.stato ?? "Fermi";
+    const articolo = a.fermo?.articolo ?? a.testo.replace(/^Sollecita: /, "");
+    perStato.set(stato, [...(perStato.get(stato) ?? []), { articolo, giorni: a.fermo?.giorni ?? 0, href: hrefApp(a.href, v) }]);
+  }
+  return [...perStato].map(([stato, articoli]) => ({ stato, articoli: articoli.sort((x, y) => y.giorni - x.giorni) }))
+    .sort((x, y) => y.articoli[0].giorni - x.articoli[0].giorni);
+}
+
+/**
  * Cose calcolate, una voce ciascuna; i solleciti dello stesso ordine diventano una voce sola
  * ("Sollecita: 10 articoli fermi") con l'elenco sotto, così non riempiono la giornata.
  */
@@ -88,6 +111,7 @@ export function vociApp(azioni: AzioneCdf[], v: Variante): Voce[] {
           dettaglio: primo.dettaglio.split(" · ").slice(0, 2).join(" · "),
           href: v === "mobile" ? "/m/produzione" : "/dashboard#ordini",
           righe: gruppo.map((a) => a.testo.replace(/^Sollecita: /, "")),
+          fermi: gruppiFermi(gruppo, v),
         });
   }
   return voci;
