@@ -63,7 +63,7 @@ export default async function AcquistiOrdinePage({ params, searchParams }: {
           etichetta={`PDF ${prezzi ? "interno" : "lista acquisti"}`} className="w-full sm:w-auto" />
       </div>
 
-      <RiquadroAttivita iniziali={attivita} ordineId={ordineId} contesto={{ ordineId, cliente }} variante="desktop" titolo="Attività dell'ordine" nota="Promemoria sull'ordine: si vedono anche nel consuntivo finché restano aperte." />
+      <RiquadroAttivita iniziali={attivita} ordineId={ordineId} variante="desktop" titolo="Attività dell'ordine" nota="Promemoria sull'ordine: si vedono anche nel consuntivo finché restano aperte." />
 
       {stimate.length > 0 && (
         <div className="rounded-xl border border-[#C9D5E8] bg-[#EEF2F8] px-4 py-3 text-sm text-[#1F3A68]">

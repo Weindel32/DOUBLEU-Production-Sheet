@@ -133,28 +133,3 @@ export function leggiAttivita(body: Record<string, unknown>, parziale = false) {
   }
   return { dati } as const;
 }
-
-// ─── Promemoria di Apple ────────────────────────────────────────
-// Promemoria non si scrive da una pagina web: il pulsante apre un Comando rapido ("DOUBLEU Promemoria")
-// creato una volta sul telefono, che riceve i dati in JSON e crea il promemoria. Va in una sola direzione:
-// completare l'attività nell'app non spunta il promemoria, e viceversa.
-
-export const COMANDO_PROMEMORIA = "DOUBLEU Promemoria";
-/** Ora dell'avviso nel giorno di scadenza. */
-export const ORA_AVVISO = "09:00";
-
-/** Dati per il Comando rapido: titolo, note (con il riferimento), scadenza con ora dell'avviso, link all'app. */
-export function datiPromemoria(a: Pick<AttivitaVista, "titolo" | "nota" | "scadenza" | "scheda" | "ordineId" | "cliente">, link: string) {
-  const riferimento = testoCollegamento({ ...a, id: "", stato: "da_fare", completataIl: null, statoOrdine: null });
-  return {
-    titolo: a.titolo,
-    note: [a.nota, riferimento].filter(Boolean).join("\n"),
-    scadenza: a.scadenza ? `${a.scadenza} ${ORA_AVVISO}` : "",
-    link,
-  };
-}
-
-/** Indirizzo che apre il Comando rapido con i dati dell'attività. */
-export function urlPromemoria(dati: ReturnType<typeof datiPromemoria>) {
-  return `shortcuts://run-shortcut?name=${encodeURIComponent(COMANDO_PROMEMORIA)}&input=text&text=${encodeURIComponent(JSON.stringify(dati))}`;
-}

@@ -25,8 +25,7 @@ export default async function AttivitaMobile({ searchParams }: { searchParams: P
         <Testata indietro="/m/attivita" sopra={`Attività · ${ordineId}`} titolo={ordine?.cliente ?? "Ordine"} />
         <div className="px-4 space-y-3 pb-6">
           {ordine?.stato && <p className="text-[13px] text-[#5F6878] -mt-1">{statoOrdine(ordine.stato)}</p>}
-          <RiquadroAttivita iniziali={dellOrdine} ordineId={ordineId} variante="mobile" titolo="Sull'ordine"
-            contesto={{ ordineId, cliente: ordine?.cliente ?? elenco?.find((a) => a.cliente)?.cliente ?? null }} />
+          <RiquadroAttivita iniziali={dellOrdine} ordineId={ordineId} variante="mobile" titolo="Sull'ordine" />
           {delleSchede.length > 0 && (
             <>
               <h2 className="font-display font-bold text-[16px] px-1 pt-2">Sulle schede dell&apos;ordine</h2>

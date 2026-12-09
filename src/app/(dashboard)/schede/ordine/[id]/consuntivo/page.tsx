@@ -69,7 +69,7 @@ export default async function ConsuntivoOrdinePage({ params }: { params: Promise
           : <><span className="font-semibold">Consuntivo aperto:</span> il margine reale è provvisorio finché non registri tutte le spese e chiudi il consuntivo.</>}
       </div>
 
-      <RiquadroAttivita iniziali={attivita} ordineId={ordineId} contesto={{ ordineId, cliente }} variante="desktop" titolo="Attività dell'ordine" nota="Promemoria sull'ordine: non entrano nei costi e non bloccano la chiusura del consuntivo." />
+      <RiquadroAttivita iniziali={attivita} ordineId={ordineId} variante="desktop" titolo="Attività dell'ordine" nota="Promemoria sull'ordine: non entrano nei costi e non bloccano la chiusura del consuntivo." />
 
       {(!vendita || (vendita && r.ricavo === 0) || senzaScheda > 0 || scontiDaVerificare > 0 || capiStimati) && (
         <div role="alert" className="rounded-xl border border-[#E8C98A] bg-[#FBF3DF] px-4 py-3 text-sm text-[#7A5B12] space-y-1">

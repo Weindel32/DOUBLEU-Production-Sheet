@@ -140,8 +140,7 @@ export default async function SchedaPagina({ id, percorso }: { id: string; perco
       referenzeOrdine={referenzeOrdine}
       collegateAltrove={collegateAltrove}
       capiOrdine={capiOrdine}
-      attivita={tipo === "costo" ? null : <RiquadroAttivita iniziali={attivita} schedaId={scheda.id} variante="desktop"
-        contesto={{ scheda: { id: scheda.id, codice: scheda.codice, nomeArticolo: scheda.nomeArticolo }, ordineId: scheda.ordineOrderAppId, cliente: ordine?.cliente ?? scheda.cliente?.nome ?? null }} />}
+      attivita={tipo === "costo" ? null : <RiquadroAttivita iniziali={attivita} schedaId={scheda.id} variante="desktop" />}
     />
   );
 }
