@@ -1,6 +1,8 @@
 export const dynamic = "force-dynamic";
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { RiquadroAttivita } from "@/components/attivita/Attivita";
+import { elencoAttivitaSicuro } from "@/lib/attivitaServer";
 import { ArrowLeft, AlertTriangle } from "lucide-react";
 import SpeseOrdine from "@/components/ordine/SpeseOrdine";
 import SpuntaFase from "@/components/ordine/SpuntaFase";
@@ -15,6 +17,7 @@ const segno = (n: number, f: (n: number) => string) => `${n > 0 ? "+" : n < 0 ? 
 export default async function ConsuntivoOrdinePage({ params }: { params: Promise<{ id: string }> }) {
   const ordineId = decodeURIComponent((await params).id);
   const { ordine, cliente, nSchede, capiStimati, spese, chiusoIl, riepilogo: r, tessuto, vendita, margini, fasiAttive } = await consuntivoOrdine(ordineId);
+  const attivita = (await elencoAttivitaSicuro({ ordineId }))?.filter((a) => !a.scheda) ?? null;
   const conIva = (prezzo: number) => (vendita && vendita.iva > 0 ? prezzo * (1 + vendita.iva / 100) : null);
   const senzaScheda = margini.reduce((t, m) => t + m.senzaScheda, 0);
   const scontiDaVerificare = margini.filter((m) => m.scontoDaVerificare).length;
@@ -65,6 +68,8 @@ export default async function ConsuntivoOrdinePage({ params }: { params: Promise
           ? <><span className="font-semibold">Consuntivo chiuso</span> il {formatData(chiusoIl)}: tutte le spese sono registrate, il margine reale è definitivo.</>
           : <><span className="font-semibold">Consuntivo aperto:</span> il margine reale è provvisorio finché non registri tutte le spese e chiudi il consuntivo.</>}
       </div>
+
+      <RiquadroAttivita iniziali={attivita} ordineId={ordineId} variante="desktop" titolo="Attività dell'ordine" nota="Promemoria sull'ordine: non entrano nei costi e non bloccano la chiusura del consuntivo." />
 
       {(!vendita || (vendita && r.ricavo === 0) || senzaScheda > 0 || scontiDaVerificare > 0 || capiStimati) && (
         <div role="alert" className="rounded-xl border border-[#E8C98A] bg-[#FBF3DF] px-4 py-3 text-sm text-[#7A5B12] space-y-1">

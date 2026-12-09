@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Check, ChevronDown, Receipt, Shirt, ShoppingCart } from "lucide-react";
+import { Check, ChevronDown, Receipt, Shirt, ShoppingCart, ListTodo } from "lucide-react";
 import StatoSchedaToggle, { RendiEsecutive } from "@/components/scheda/StatoSchedaToggle";
 import FasiChip from "@/components/scheda/FasiProduzione";
 import { leggiFasi, riepilogoFasi, tempoOrdine, chiaveStato, vociStato } from "@/lib/fasi";
@@ -226,6 +226,10 @@ export default function ElencoOrdini({ righe, blocchi }: { righe: RigaOrdine[]; 
                     <Receipt size={18} /> Conto articoli consegnati
                   </button>
                 ))}
+                {b.ordineId && <Link href={`/m/attivita?ordine=${encodeURIComponent(b.ordineId)}`}
+                  className="h-12 rounded-xl border border-[#D6D1C4] bg-white text-[15px] font-semibold text-[#0E1B2C] flex items-center justify-center gap-2">
+                  <ListTodo size={18} /> Attività dell&apos;ordine
+                </Link>}
                 {b.ordineId && <Link href={`/m/acquisti/${encodeURIComponent(b.ordineId)}`}
                   className="h-12 rounded-xl bg-[#0E1B2C] text-white text-[15px] font-semibold flex items-center justify-center gap-2 active:bg-[#1F3A68]">
                   <ShoppingCart size={18} /> Da acquistare

@@ -5,6 +5,8 @@ import { baseScheda, normalizzaTipo } from "@/lib/utils";
 import { clientiOrderApp, ordiniOrderApp, ordineBreve } from "@/lib/orderApp";
 import { chiaveParte, parteScheda, statoReferenza } from "@/lib/referenze";
 import { salvaRicollegamenti } from "@/lib/clientiOrderApp";
+import { elencoAttivitaSicuro } from "@/lib/attivitaServer";
+import { RiquadroAttivita } from "@/components/attivita/Attivita";
 
 function parseJson<T>(s: string | null, fallback: T): T {
   if (!s) return fallback;
@@ -25,7 +27,7 @@ export default async function SchedaPagina({ id, percorso }: { id: string; perco
   const tipo = normalizzaTipo(scheda.tipo);
   if (baseScheda(tipo) !== percorso) redirect(`${baseScheda(tipo)}/${id}`);
 
-  const [clienti, loghi, materiali, origineRow, ordiniRows, modelli, vociColori, clientiOA, ordiniOA] = await Promise.all([
+  const [clienti, loghi, materiali, origineRow, ordiniRows, modelli, vociColori, clientiOA, ordiniOA, attivita] = await Promise.all([
     prisma.cliente.findMany({ orderBy: { nome: "asc" } }),
     prisma.logo.findMany({ orderBy: { nome: "asc" } }),
     prisma.materiale.findMany({ orderBy: { nome: "asc" } }),
@@ -43,6 +45,7 @@ export default async function SchedaPagina({ id, percorso }: { id: string; perco
     prisma.coloreFornitore.findMany(),
     clientiOrderApp(),
     tipo === "costo" ? [] : ordiniOrderApp(),
+    tipo === "costo" ? null : elencoAttivitaSicuro({ schedaId: id }),
   ]);
 
   // Referenze dell'ordine della scheda: null se l'ordine non si legge ora, per non dare falsi avvisi.
@@ -137,6 +140,7 @@ export default async function SchedaPagina({ id, percorso }: { id: string; perco
       referenzeOrdine={referenzeOrdine}
       collegateAltrove={collegateAltrove}
       capiOrdine={capiOrdine}
+      attivita={tipo === "costo" ? null : <RiquadroAttivita iniziali={attivita} schedaId={scheda.id} variante="desktop" />}
     />
   );
 }

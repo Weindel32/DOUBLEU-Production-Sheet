@@ -1,6 +1,6 @@
 export const dynamic = "force-dynamic";
 import Link from "next/link";
-import { Hourglass, ChevronRight, CheckCircle2 } from "lucide-react";
+import { Hourglass, ChevronRight, CheckCircle2, ListTodo } from "lucide-react";
 import Testata from "@/components/mobile/Testata";
 import { datiHomeMobile } from "@/lib/dashboard";
 import SpunteFornitore from "@/components/ordine/SpunteFornitore";
@@ -19,6 +19,11 @@ export default async function ProduzioneMobile() {
     <>
       <Testata sopra="Double U" titolo="Produzione" />
       <div className="px-4 space-y-3">
+        <Link href="/m/attivita" className="flex items-center gap-3 bg-white border border-[#E4E0D6] rounded-2xl px-4 py-3 active:bg-[#FBFAF7]">
+          <ListTodo size={20} className="text-[#1F3A68]" />
+          <span className="flex-1 font-semibold text-[15px]">Cose da fare</span>
+          <ChevronRight size={18} className="text-[#C9C3B5]" />
+        </Link>
         {!d && <p role="alert" className="bg-white border border-[#F2D2C1] rounded-2xl p-4 text-[14px] text-[#A8461F]">Dati non disponibili ora: riprova tra poco.</p>}
         {d && solleciti.length === 0 && (
           <p className="bg-white border border-[#E4E0D6] rounded-2xl p-4 text-[14px] font-semibold text-[#1D6B4A] flex items-center gap-2">

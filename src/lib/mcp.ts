@@ -16,11 +16,12 @@ export const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
 const ISTRUZIONI = `Connettore Production Sheet DOUBLEU (produzione artigianale di abbigliamento sportivo per club di tennis, padel e pickleball).
 Solo lettura: niente si modifica da qui, per quello si usa l'app.
-- panoramica: ordini in lavorazione (consegna, urgenza, avanzamento), cose da fare, margini sotto il minimo, preventivi, tessuto da comprare.
+- panoramica: ordini in lavorazione (consegna, urgenza, avanzamento), attività aperte, cose da fare, margini sotto il minimo, preventivi, tessuto da comprare.
 - cerca_schede / leggi_scheda: schede di produzione e articoli di costo, con materiali, loghi, taglie, fasi e costo per capo.
 - acquisti_ordine: tessuto e materiali da comprare per un ordine, per fornitore.
 - consuntivo_ordine: previsto contro speso per fase, ricavo e margine di un ordine.
 - cerca_materiali, cerca_modelli: anagrafica tessuti/accessori e archivio cartamodelli.
+- attivita: promemoria su schede e ordini (titolo, nota, stato, scadenza, ordine/scheda), filtrabili per ordine, scheda, stato e scadenza, comprese quelle senza data. Anche la panoramica le riassume.
 Gli ordini si indicano con il codice dell'Order App (es. DU-2026-1625), anche solo il numero finale, o con il nome del club.
 I numeri sono calcolati con le stesse regole dell'app: riportali così come sono, senza ricalcolarli.
 Se un tool restituisce un errore, riportalo all'utente e chiedi ciò che manca.`;
