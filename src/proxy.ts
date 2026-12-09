@@ -2,13 +2,15 @@ import { NextRequest, NextResponse } from "next/server";
 import { COOKIE_SESSIONE, sessioneValida } from "@/lib/auth";
 
 // Raggiungibili senza sessione: la pagina di accesso e la sua API.
-const PUBBLICI = ["/login", "/api/login"];
+const PUBBLICI = ["/login", "/api/login", "/sw.js"]; // sw.js: service worker delle notifiche, file statico senza dati
 
 export async function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   if (PUBBLICI.includes(pathname)) return NextResponse.next();
   // Connettore MCP (Claude, ChatGPT): niente cookie, si autentica da sé con il codice di accesso.
   if (pathname === "/api/mcp" || pathname.startsWith("/api/mcp/")) return NextResponse.next();
+  // Controllo del mattino (Vercel Cron): si autentica da sé con CRON_SECRET.
+  if (pathname === "/api/cron/attivita") return NextResponse.next();
 
   if (await sessioneValida(req.cookies.get(COOKIE_SESSIONE)?.value)) return NextResponse.next();
 
