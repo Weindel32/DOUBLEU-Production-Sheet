@@ -43,6 +43,8 @@ export interface AzioneDaFare {
   urgenza: Urgenza;
   /** Ordine a cui si riferisce (assente per i materiali). */
   ordineId?: string;
+  /** Solo per i "fermo": articolo, dove è fermo e da quanti giorni (per raggruppare i solleciti). */
+  fermo?: { articolo: string; stato: string; giorni: number };
 }
 
 const PESO_URGENZA: Record<Urgenza, number> = { scaduto: 0, preavviso: 1, ok: 2, "senza-data": 3 };
@@ -158,6 +160,7 @@ async function ordiniInLavorazione(salva = true) {
         dettaglio: [chi, s.produttore].filter(Boolean).join(" · "),
         href: `/schede/${s.id}`,
         urgenza: urgenza === "ok" || urgenza === "senza-data" ? "preavviso" : urgenza,
+        fermo: { articolo: s.nomeArticolo, stato: a.situazione === "corso" ? a.inCorso!.breve : "Tra due fasi", giorni: a.giorni ?? 0 },
       });
     }
 

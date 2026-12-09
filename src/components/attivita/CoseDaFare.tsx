@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronRight, Clock, Plus, Truck } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronUp, Clock, Plus, Truck } from "lucide-react";
 import { Pannello, Riga, useAttivita, type OrdineScelta } from "@/components/attivita/Attivita";
 import { hrefCollegamento, oggiIso, type AttivitaVista, type Variante } from "@/lib/attivita";
 import {
   agendaPerGiorno, dataEstesa, perOrdine, riepilogoAgenda, testoConsegna,
-  type AzioneCdf, type OrdineCdf, type Voce,
+  type AzioneCdf, type GruppoFermi, type OrdineCdf, type Voce,
 } from "@/lib/coseDaFare";
 
 export type VistaCdf = "giorno" | "ordine";
@@ -35,10 +35,11 @@ function RigaConsegna({ o, variante }: { o: OrdineCdf; variante: Variante }) {
 }
 
 function RigaApp({ v }: { v: Extract<Voce, { tipo: "app" }> }) {
+  if (v.fermi?.length) return <RigaFermi v={v} fermi={v.fermi} />;
   return (
     <li>
       <Link href={v.href} className="flex items-start gap-3 px-4 py-3 active:bg-[#0E1B2C]/5 hover:bg-[#FBFAF7]">
-        <span aria-hidden="true" className="w-7 h-7 rounded-lg bg-[#FBEDE5] text-[#A8461F] flex items-center justify-center flex-shrink-0 mt-px"><Clock size={15} /></span>
+        <IconaApp />
         <span className="flex-1 min-w-0">
           <span className="block text-[15px] font-semibold leading-snug">{v.testo}</span>
           {v.righe.length > 0 && <span className="block text-[13px] text-[#4A5566] leading-snug line-clamp-2">{v.righe.join(" · ")}</span>}
@@ -47,6 +48,107 @@ function RigaApp({ v }: { v: Extract<Voce, { tipo: "app" }> }) {
         <ChevronRight size={18} className="text-[#C9C3B5] flex-shrink-0 mt-1" />
       </Link>
     </li>
+  );
+}
+
+const IconaApp = () => (
+  <span aria-hidden="true" className="w-7 h-7 rounded-lg bg-[#FBEDE5] text-[#A8461F] flex items-center justify-center flex-shrink-0 mt-px"><Clock size={15} /></span>
+);
+
+/**
+ * "Sollecita: 10 articoli fermi": una riga per stato col più vecchio e "+N";
+ * aperta, tutti gli articoli, ognuno col link alla sua scheda.
+ */
+function RigaFermi({ v, fermi }: { v: Extract<Voce, { tipo: "app" }>; fermi: GruppoFermi[] }) {
+  const [aperta, setAperta] = useState(false);
+  const totale = fermi.reduce((n, g) => n + g.articoli.length, 0);
+  const altri = totale > fermi.length;
+  return (
+    <li className="flex items-start gap-3 px-4 py-3">
+      <IconaApp />
+      <div className="flex-1 min-w-0">
+        <Link href={v.href} className="group flex items-center gap-2 text-[15px] font-semibold leading-snug">
+          <span className="group-hover:underline underline-offset-2">{v.testo}</span>
+          <ChevronRight size={16} className="text-[#C9C3B5] flex-shrink-0" />
+        </Link>
+        <ul className="mt-1.5 space-y-1">
+          {fermi.map((g) => (
+            <li key={g.stato} className="text-[13px] leading-snug">
+              <div className="flex items-baseline gap-2 min-w-0">
+                <span className="flex-shrink-0 rounded-md bg-[#F3F0E8] px-1.5 py-px text-[12px] font-semibold text-[#0E1B2C]">{g.stato} · {g.articoli.length}</span>
+                {!aperta && (
+                  <span className="min-w-0 truncate text-[#4A5566]">
+                    <Link href={g.articoli[0].href} className="hover:underline underline-offset-2">{g.articoli[0].articolo}</Link>
+                    <span className="text-[#5F6878]"> da {g.articoli[0].giorni} gg</span>
+                  </span>
+                )}
+                {!aperta && g.articoli.length > 1 && <span className="flex-shrink-0 text-[12px] font-semibold text-[#5F6878]">+{g.articoli.length - 1}</span>}
+              </div>
+              {aperta && (
+                <ul className="mt-1 mb-1.5 ml-1 max-w-md border-l-2 border-[#EFEBE2] pl-3 space-y-0.5">
+                  {g.articoli.map((a, i) => (
+                    <li key={`${a.href}:${i}`} className="flex items-baseline justify-between gap-3">
+                      <Link href={a.href} className="min-w-0 truncate text-[#0E1B2C] hover:underline underline-offset-2">{a.articolo}</Link>
+                      <span className={`flex-shrink-0 text-[12px] ${a.giorni >= 14 ? "text-[#A8461F] font-semibold" : "text-[#5F6878]"}`}>{a.giorni} gg</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-[#5F6878]">
+          {altri && (
+            <button type="button" aria-expanded={aperta} onClick={() => setAperta(!aperta)}
+              className="inline-flex items-center gap-1 min-h-8 font-semibold text-[#1F3A68] hover:underline underline-offset-2">
+              {aperta ? <>Riduci <ChevronUp size={14} /></> : <>Vedi tutti i {totale} <ChevronDown size={14} /></>}
+            </button>
+          )}
+          <span>{v.dettaglio} · <span className="text-[#8A5A00]">dall&apos;app</span></span>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/** Desktop largo: gli ordini in lavorazione accanto all'agenda, per data di consegna. */
+function ColonnaOrdini({ ordini, variante }: { ordini: OrdineCdf[]; variante: Variante }) {
+  const elenco = [...ordini].sort((a, b) => (a.giorni ?? Infinity) - (b.giorni ?? Infinity));
+  return (
+    <aside aria-label="Ordini in lavorazione" className="hidden xl:block sticky top-6">
+      <h2 className="flex items-baseline justify-between gap-2 px-1 mb-2 text-[13px] font-semibold tracking-wider uppercase text-[#0E1B2C]">
+        Ordini in lavorazione
+        <span className="text-[12px] font-medium tracking-normal normal-case text-[#5F6878]">per consegna</span>
+      </h2>
+      {elenco.length === 0 ? (
+        <p className="bg-white border border-[#E4E0D6] rounded-2xl px-4 py-3.5 text-[14px] text-[#5F6878]">Nessun ordine in lavorazione.</p>
+      ) : (
+        <ul className="bg-white border border-[#E4E0D6] rounded-2xl overflow-hidden divide-y divide-[#EFEBE2] max-h-[calc(100vh-7rem)] overflow-y-auto">
+          {elenco.map((o) => {
+            const consegna = testoConsegna(o.giorni);
+            const tardi = o.giorni !== null && o.giorni < 0;
+            const vicina = o.giorni !== null && o.giorni >= 0 && o.giorni <= 7;
+            return (
+              <li key={o.id}>
+                <Link href={hrefCollegamento({ scheda: null, ordineId: o.id }, variante)!} className="flex items-start justify-between gap-3 px-4 py-3 hover:bg-[#FBFAF7]">
+                  <span className="min-w-0">
+                    <span className="block text-[14px] font-semibold leading-snug truncate">{o.cliente}</span>
+                    <span className="block text-[12px] text-[#5F6878]"><span className="font-mono">{breve(o.id)}</span>{o.capi > 0 && ` · ${o.capi} capi`}</span>
+                    {o.avanzamento && <span className="block text-[12px] text-[#1F3A68] leading-snug mt-0.5 line-clamp-2">{o.avanzamento}</span>}
+                  </span>
+                  <span className="flex flex-col items-end flex-shrink-0">
+                    {consegna
+                      ? <span className={`font-display font-bold text-[17px] leading-none ${tardi ? "text-[#A8461F]" : vicina ? "text-[#0E1B2C]" : "text-[#4A5566]"}`}>{consegna}</span>
+                      : <span className="text-[12px] text-[#5F6878]">senza data</span>}
+                    {o.consegna && <span className="text-[11px] text-[#5F6878] mt-0.5">{o.consegna.slice(0, 5)}</span>}
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </aside>
   );
 }
 
@@ -87,8 +189,11 @@ export default function CoseDaFare({ attivita, ordini, azioni, ordiniScelta, var
     ) : v.tipo === "consegna" ? <RigaConsegna key={`c:${v.o.id}`} o={v.o} variante={variante} /> : <RigaApp key={v.chiave} v={v} />;
 
   const mobile = variante === "mobile";
+  // Desktop largo: per giorno l'agenda a sinistra e gli ordini a destra; per ordine le schede su due colonne.
+  const dueColonne = !mobile && vista === "giorno";
   return (
-    <div className="space-y-4">
+    <div className={dueColonne ? "xl:grid xl:grid-cols-[minmax(0,1fr)_360px] xl:gap-8 xl:items-start" : ""}>
+    <div className="space-y-4 min-w-0">
       <div className="flex items-center justify-between gap-3">
         <p className="text-[12px] font-semibold tracking-wider uppercase text-[#5F6878]">{dataEstesa(oggi)}</p>
         <button type="button" onClick={() => setNuova({})}
@@ -142,7 +247,8 @@ export default function CoseDaFare({ attivita, ordini, azioni, ordiniScelta, var
       ) : gruppi.length === 0 ? (
         <p className="bg-white border border-[#E4E0D6] rounded-2xl px-4 py-6 text-center text-[14px] text-[#5F6878]">Nessun ordine in lavorazione e nessuna attività aperta.</p>
       ) : (
-        gruppi.map((g) => {
+        <div className={mobile ? "space-y-4" : "space-y-4 xl:space-y-0 xl:columns-2 xl:gap-4"}>
+        {gruppi.map((g) => {
           const consegna = testoConsegna(g.ordine?.giorni ?? null);
           const tardi = (g.ordine?.giorni ?? 0) < 0;
           const href = g.id ? hrefCollegamento({ scheda: null, ordineId: g.id }, variante)! : null;
@@ -166,7 +272,7 @@ export default function CoseDaFare({ attivita, ordini, azioni, ordiniScelta, var
             </>
           );
           return (
-            <article key={g.id || "senza-ordine"} className="bg-white border border-[#E4E0D6] rounded-2xl overflow-hidden">
+            <article key={g.id || "senza-ordine"} className="bg-white border border-[#E4E0D6] rounded-2xl overflow-hidden break-inside-avoid xl:mb-4">
               {href
                 ? <Link href={href} className="flex items-start justify-between gap-3 px-4 pt-4 pb-3 active:bg-[#0E1B2C]/5 hover:bg-[#FBFAF7]">{testa}</Link>
                 : <div className="flex items-start justify-between gap-3 px-4 pt-4 pb-3">{testa}</div>}
@@ -185,7 +291,8 @@ export default function CoseDaFare({ attivita, ordini, azioni, ordiniScelta, var
               )}
             </article>
           );
-        })
+        })}
+        </div>
       )}
 
       {s.errore && <p role="alert" className="text-[13px] text-red-700">{s.errore}</p>}
@@ -198,6 +305,8 @@ export default function CoseDaFare({ attivita, ordini, azioni, ordiniScelta, var
           ordini={ordiniScelta} ordineFisso={nuova.ordine} onSalva={(d) => s.salva(null, d)} />
       )}
       {!mobile && <p className="text-[12px] text-[#5F6878]">Completare un&apos;attività non cambia schede, quantità né consuntivo. Le voci &quot;dall&apos;app&quot; spariscono da sole quando la produzione va avanti.</p>}
+    </div>
+    {dueColonne && <ColonnaOrdini ordini={ordini} variante={variante} />}
     </div>
   );
 }
