@@ -1,13 +1,15 @@
 export const dynamic = "force-dynamic";
 import Link from "next/link";
 import {
-  ArrowUpRight, CalendarClock, CircleAlert, Link2, Ruler, Scissors, Tag, PackageX, FilePlus2, Unlink, ShoppingCart, FileText, CheckCircle2, Hourglass, PackageCheck,
+  ArrowUpRight, CalendarClock, CircleAlert, Link2, Ruler, Scissors, Tag, PackageX, FilePlus2, Unlink, ShoppingCart, FileText, CheckCircle2, Hourglass, PackageCheck, ListTodo,
 } from "lucide-react";
 import { datiDashboard, type AzioneDaFare, type Urgenza } from "@/lib/dashboard";
 import { MARGINE_MINIMO, SCARTO_ACQUISTO, formatEuro, statoOrdine } from "@/lib/utils";
 import { quantitaAcquisto } from "@/lib/approvvigionamento";
 import PianoProduzione from "@/components/dashboard/PianoProduzione";
 import SpunteFornitore from "@/components/ordine/SpunteFornitore";
+import { elencoAttivitaSicuro } from "@/lib/attivitaServer";
+import { hrefCollegamento, nelFiltro, oggiIso, testoCollegamento, testoScadenza } from "@/lib/attivita";
 
 const ICONA_AZIONE: Record<AzioneDaFare["tipo"], typeof Tag> = {
   fornitore: PackageCheck, "senza-scheda": FilePlus2, "da-collegare": Link2, orfana: Unlink, taglie: Ruler, consumi: Scissors, prezzo: Tag, materiale: PackageX, ritardo: CalendarClock, fermo: Hourglass,
@@ -33,7 +35,9 @@ function Titolo({ children, destra }: { children: React.ReactNode; destra?: Reac
 }
 
 export default async function DashboardPage() {
-  const d = await datiDashboard();
+  const [d, attivita] = await Promise.all([datiDashboard(), elencoAttivitaSicuro()]);
+  const oggiAtt = oggiIso();
+  const attOggi = (attivita ?? []).filter((a) => nelFiltro(a, "oggi", oggiAtt));
   const oggi = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });
   const ora = new Date().toLocaleString("it-IT", { hour: "numeric", hour12: false, timeZone: "Europe/Rome" });
   const saluto = +ora < 13 ? "Buongiorno" : +ora < 18 ? "Buon pomeriggio" : "Buonasera";
@@ -204,6 +208,35 @@ export default async function DashboardPage() {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] items-start">
         <section>
           <Titolo destra={<span className="text-[13px] text-[#5F6878]">prima gli ordini in scadenza</span>}>Da fare</Titolo>
+          {/* Attività scritte a mano: per oggi (scadute comprese); il resto nella pagina Cose da fare. */}
+          {attivita !== null && attivita.length > 0 && (
+            <div className="bg-white border border-[#E4E0D6] rounded-2xl overflow-hidden mb-4">
+              <Link href="/attivita" className="flex items-center gap-3.5 px-5 py-3.5 hover:bg-[#FBFAF7] group border-b border-[#EFEBE2]">
+                <span className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 ${attOggi.length ? "bg-[#FBEDE5] text-[#A8461F]" : "bg-[#EEF2F8] text-[#1F3A68]"}`}><ListTodo size={17} /></span>
+                <span className="flex-1 min-w-0">
+                  <span className="block text-[14px] font-semibold text-[#0E1B2C]">Attività · {attOggi.length ? `${attOggi.length} per oggi` : "niente per oggi"}</span>
+                  <span className="block text-[12px] text-[#5F6878] truncate">{attivita.length} aperte · {attivita.filter((a) => a.stato === "in_attesa").length} in attesa · {attivita.filter((a) => !a.scadenza).length} senza data</span>
+                </span>
+                <ArrowUpRight size={16} className="text-[#C9C3B5] group-hover:text-[#1F3A68] flex-shrink-0" />
+              </Link>
+              {attOggi.length > 0 && (
+                <ul className="divide-y divide-[#EFEBE2]">
+                  {attOggi.slice(0, 6).map((a) => (
+                    <li key={a.id}>
+                      <Link href={hrefCollegamento(a, "desktop") ?? "/attivita"} className="flex items-center gap-3.5 px-5 py-3 hover:bg-[#FBFAF7] group">
+                        <span className="flex-1 min-w-0">
+                          <span className="block text-[14px] font-semibold text-[#0E1B2C] truncate">{a.titolo}</span>
+                          <span className="block text-[12px] text-[#5F6878] truncate">{testoCollegamento(a)}</span>
+                        </span>
+                        <span className={`flex-shrink-0 h-6 px-2 rounded-full text-[12px] font-semibold inline-flex items-center ${a.scadenza! < oggiAtt ? "bg-[#A8461F] text-white" : "bg-[#FBEDE5] text-[#A8461F]"}`}>{testoScadenza(a.scadenza, oggiAtt)}</span>
+                      </Link>
+                    </li>
+                  ))}
+                  {attOggi.length > 6 && <li><Link href="/attivita" className="block px-5 py-3 text-[13px] text-[#5F6878] hover:bg-[#FBFAF7]">e altre {attOggi.length - 6}</Link></li>}
+                </ul>
+              )}
+            </div>
+          )}
           <div className="bg-white border border-[#E4E0D6] rounded-2xl overflow-hidden">
             {d.azioni.length === 0 ? (
               <div className="p-8 text-center text-[#1D6B4A] flex flex-col items-center gap-2">

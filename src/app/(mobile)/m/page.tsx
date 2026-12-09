@@ -1,11 +1,13 @@
 export const dynamic = "force-dynamic";
 import Link from "next/link";
 import { Suspense } from "react";
-import { PackagePlus, Tag, Receipt, Calculator, Palette, ChevronRight, BookOpen, Factory } from "lucide-react";
+import { PackagePlus, Tag, Receipt, Calculator, Palette, ChevronRight, BookOpen, Factory, ListTodo } from "lucide-react";
 import Testata from "@/components/mobile/Testata";
 import { BUILD } from "@/lib/build";
 import PulsanteAggiorna from "@/components/ui/PulsanteAggiorna";
 import { datiHomeMobile } from "@/lib/dashboard";
+import { elencoAttivitaSicuro } from "@/lib/attivitaServer";
+import { nelFiltro, oggiIso } from "@/lib/attivita";
 
 const AZIONI = [
   { href: "/m/materiali/nuovo", titolo: "Nuovo materiale", testo: "Dal fornitore, con foto del cartellino", icon: PackagePlus },
@@ -40,6 +42,26 @@ async function RiepilogoProduzione() {
   );
 }
 
+/** Cose da fare: quante attività per oggi (scadute comprese) e quante aperte in tutto. */
+async function RiepilogoAttivita() {
+  const elenco = await elencoAttivitaSicuro();
+  const oggi = oggiIso();
+  const perOggi = elenco?.filter((a) => nelFiltro(a, "oggi", oggi)).length ?? 0;
+  const testo = elenco === null ? "Attività di schede e ordini"
+    : elenco.length === 0 ? "Nessuna attività aperta"
+    : [perOggi ? `${perOggi} per oggi` : "Niente per oggi", `${elenco.length} ${elenco.length === 1 ? "aperta" : "aperte"}`].join(" · ");
+  return (
+    <Link href="/m/attivita" className={`flex items-center gap-3 bg-white border rounded-2xl p-4 active:bg-[#FBFAF7] ${perOggi ? "border-[#F2D2C1]" : "border-[#E4E0D6]"}`}>
+      <span className={`w-11 h-11 rounded-xl flex items-center justify-center ${perOggi ? "bg-[#FBEDE5] text-[#A8461F]" : "bg-[#E3E9F3] text-[#1F3A68]"}`}><ListTodo size={22} /></span>
+      <span className="flex-1 min-w-0">
+        <span className="block font-display font-bold text-[17px]">Cose da fare</span>
+        <span className={`block text-[13px] leading-snug ${perOggi ? "text-[#A8461F] font-semibold" : "text-[#5F6878]"}`}>{testo}</span>
+      </span>
+      <ChevronRight size={18} className="text-[#C9C3B5] flex-shrink-0" />
+    </Link>
+  );
+}
+
 export default function MobileHome() {
   return (
     <>
@@ -57,6 +79,10 @@ export default function MobileHome() {
             </Link>
           ))}
         </div>
+
+        <Suspense fallback={<div className="h-[76px] rounded-2xl bg-[#EEEBE3] animate-pulse" aria-label="Caricamento attività" />}>
+          <RiepilogoAttivita />
+        </Suspense>
 
         <Suspense fallback={<div className="h-[76px] rounded-2xl bg-[#EEEBE3] animate-pulse" aria-label="Caricamento produzione" />}>
           <RiepilogoProduzione />

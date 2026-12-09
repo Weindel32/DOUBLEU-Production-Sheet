@@ -1,5 +1,7 @@
 export const dynamic = "force-dynamic";
 import Link from "next/link";
+import { RiquadroAttivita } from "@/components/attivita/Attivita";
+import { elencoAttivitaSicuro } from "@/lib/attivitaServer";
 import { ArrowLeft, AlertTriangle, Receipt } from "lucide-react";
 import PulsantePdf from "@/components/ui/PulsantePdf";
 import { acquistiOrdine } from "@/lib/approvvigionamentoServer";
@@ -18,6 +20,7 @@ export default async function AcquistiOrdinePage({ params, searchParams }: {
   const ordineId = decodeURIComponent(id);
   const prezzi = (await searchParams).prezzi !== "0";
   const { ordine, cliente, nSchede, riepilogo } = await acquistiOrdine(ordineId);
+  const attivita = (await elencoAttivitaSicuro({ ordineId }))?.filter((a) => !a.scheda) ?? null;
   const base = `/schede/ordine/${encodeURIComponent(ordineId)}`;
   const pdf = `/api/approvvigionamento/${encodeURIComponent(ordineId)}?prezzi=${prezzi ? 1 : 0}`;
   const senzaPeso = riepilogo.fornitori.flatMap((g) => g.righe).filter((r) => !r.acquisto);
@@ -59,6 +62,8 @@ export default async function AcquistiOrdinePage({ params, searchParams }: {
         <PulsantePdf key={pdf} url={pdf} nomeFile={`${prezzi ? "Approvvigionamento" : "Lista acquisti"} ${ordineId}.pdf`}
           etichetta={`PDF ${prezzi ? "interno" : "lista acquisti"}`} className="w-full sm:w-auto" />
       </div>
+
+      <RiquadroAttivita iniziali={attivita} ordineId={ordineId} variante="desktop" titolo="Attività dell'ordine" nota="Promemoria sull'ordine: si vedono anche nel consuntivo finché restano aperte." />
 
       {stimate.length > 0 && (
         <div className="rounded-xl border border-[#C9D5E8] bg-[#EEF2F8] px-4 py-3 text-sm text-[#1F3A68]">

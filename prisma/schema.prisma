@@ -142,6 +142,7 @@ model Scheda {
 
   loghi     LogoScheda[]
   materiali MaterialeScheda[]
+  attivita  Attivita[]
 
   @@index([ordineOrderAppId])
 }
@@ -231,4 +232,25 @@ model OrdineFornitore {
   ordinatoIl       String?
   arrivatoIl       String?
   updatedAt        DateTime @updatedAt
+}
+
+// Attività di produzione scritte a mano (es. "Portare al fasonista le 12 zip"): promemoria su una scheda
+// OPPURE su un ordine dell'Order App, mai tutti e due (vincolo nel database). Non toccano stato della
+// scheda, quantità, consumi né consuntivo. Una scheda eliminata passa le aperte al suo ordine.
+model Attivita {
+  id               String    @id @default(cuid())
+  titolo           String
+  nota             String?
+  scadenza         String? // AAAA-MM-GG, facoltativa
+  stato            String    @default("da_fare") // "da_fare" | "in_attesa" | "completata"
+  completataIl     DateTime?
+  schedaId         String?
+  scheda           Scheda?   @relation(fields: [schedaId], references: [id], onDelete: Cascade)
+  ordineOrderAppId String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([stato, scadenza])
+  @@index([schedaId])
+  @@index([ordineOrderAppId])
 }

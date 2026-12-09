@@ -15,6 +15,7 @@ import {
   LogOut,
   BarChart2,
   Calculator,
+  ListTodo,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BUILD } from "@/lib/build";
@@ -22,6 +23,7 @@ import PulsanteAggiorna from "@/components/ui/PulsanteAggiorna";
 
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/attivita", label: "Cose da fare", icon: ListTodo },
   { href: "/articoli", label: "Articoli e costi", icon: Calculator },
   { href: "/schede", label: "Schede produzione", icon: FileText },
   { href: "/schede/nuova", label: "Nuova scheda", icon: PlusCircle },
