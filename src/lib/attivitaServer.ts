@@ -5,6 +5,8 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { ordiniOrderApp } from "@/lib/orderApp";
 import { perScadenza, type AttivitaVista, type StatoAttivita } from "@/lib/attivita";
+import { datiCoseDaFare } from "@/lib/dashboard";
+import type { AzioneCdf, OrdineCdf } from "@/lib/coseDaFare";
 
 export interface FiltroElenco {
   /** Ordine: le sue attività e quelle delle sue schede. */
@@ -69,4 +71,39 @@ export async function elencoAttivitaSicuro(filtro: FiltroElenco = {}): Promise<A
     console.error("Attività non leggibili", err);
     return null;
   }
+}
+
+/**
+ * Tutto quello che serve alla lista Cose da fare: attività aperte, ordini in lavorazione con le
+ * consegne, cose calcolate dall'app e ordini a cui collegare una nuova attività. Solo letture.
+ * Se l'Order App non risponde restano le attività scritte a mano.
+ */
+export async function caricaCoseDaFare() {
+  const [attivita, prod] = await Promise.all([
+    elencoAttivitaSicuro(),
+    datiCoseDaFare().catch((err) => {
+      console.error("Produzione non leggibile per Cose da fare", err);
+      return null;
+    }),
+  ]);
+  const ordini: OrdineCdf[] = (prod?.ordiniVista ?? []).map((o) => ({
+    id: o.id, cliente: o.cliente, consegna: o.consegna, giorni: o.giorni, capi: o.capi,
+    avanzamento: o.avanzamentoFasi.tempo?.chiuso ? "" : o.avanzamentoFasi.riepilogo,
+  }));
+  const azioni: AzioneCdf[] = (prod?.azioni ?? []).map((a) => ({
+    tipo: a.tipo, testo: a.testo, dettaglio: a.dettaglio, href: a.href, urgenza: a.urgenza, ordineId: a.ordineId ?? null,
+  }));
+  // Nuova attività: prima gli ordini in lavorazione, poi gli altri ancora vivi (es. consegna parziale, preventivi).
+  const inLavorazione = new Set(ordini.map((o) => o.id));
+  const ordiniScelta = [
+    ...ordini.map((o) => ({ id: o.id, cliente: o.cliente })),
+    ...(prod?.ordini ?? [])
+      .filter((o) => !o.perso && o.stato !== "ANNULLATO" && !inLavorazione.has(o.id))
+      .map((o) => ({ id: o.id, cliente: o.cliente })),
+  ];
+  // Order App giù: almeno gli ordini che hanno già attività.
+  for (const a of attivita ?? []) {
+    if (a.ordineId && !ordiniScelta.some((o) => o.id === a.ordineId)) ordiniScelta.push({ id: a.ordineId, cliente: a.cliente ?? a.ordineId });
+  }
+  return { attivita, ordini, azioni, ordiniScelta, produzioneOk: !!prod && prod.ordini.length > 0 };
 }

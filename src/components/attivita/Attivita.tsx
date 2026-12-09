@@ -3,11 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, Plus, ChevronRight, Hourglass, Trash2, ListTodo } from "lucide-react";
+import { Check, Plus, ChevronRight, Hourglass, Trash2 } from "lucide-react";
 import PannelloBasso from "@/components/ui/PannelloBasso";
 import {
-  FILTRI_ATTIVITA, STATI_ATTIVITA, aperta, giorniAllaScadenza, hrefCollegamento, nelFiltro, oggiIso, perScadenza, testoCollegamento, testoScadenza,
-  type AttivitaVista, type FiltroAttivita, type StatoAttivita, type Variante,
+  STATI_ATTIVITA, aperta, giorniAllaScadenza, hrefCollegamento, oggiIso, perScadenza, testoCollegamento, testoScadenza,
+  type AttivitaVista, type StatoAttivita, type Variante,
 } from "@/lib/attivita";
 
 function stileScadenza(a: Pick<AttivitaVista, "scadenza" | "stato">, oggi: string) {
@@ -29,10 +29,16 @@ async function chiama(url: string, method: string, body?: unknown) {
 
 // ─── riga ───────────────────────────────────────────────────────
 
-function Riga({ a, oggi, onSpunta, onApri, collegamento, variante }: {
+export function Riga({ a, oggi, onSpunta, onApri, collegamento, variante, nascondiScadenza = false, dettaglio }: {
   a: AttivitaVista; oggi: string; onSpunta: () => void; onApri: () => void; collegamento: boolean; variante: Variante;
+  /** La data è già nel titolo della sezione (Oggi, Domani…): niente etichetta ripetuta. */
+  nascondiScadenza?: boolean;
+  /** Testo del collegamento al posto di quello completo (null = nessuno), es. dentro la scheda dell'ordine. */
+  dettaglio?: string | null;
 }) {
   const fatta = !aperta(a);
+  const testoDove = dettaglio === undefined ? (collegamento ? testoCollegamento(a) : null) : dettaglio;
+  const etichetta = fatta || !nascondiScadenza || a.stato === "in_attesa";
   const href = collegamento ? hrefCollegamento(a, variante) : null;
   return (
     <li className="flex items-stretch">
@@ -47,11 +53,11 @@ function Riga({ a, oggi, onSpunta, onApri, collegamento, variante }: {
         <span className={`block text-[15px] font-semibold leading-snug ${fatta ? "line-through text-[#8A93A3]" : "text-[#0E1B2C]"}`}>{a.titolo}</span>
         {a.nota && <span className="block text-[13px] text-[#5F6878] leading-snug line-clamp-2 whitespace-pre-line">{a.nota}</span>}
         <span className="flex flex-wrap items-center gap-1.5 mt-1.5">
-          <span className={`inline-flex items-center h-6 px-2 rounded-full text-[12px] font-semibold ${stileScadenza(a, oggi)}`}>{fatta ? "Completata" : testoScadenza(a.scadenza, oggi)}</span>
+          {etichetta && <span className={`inline-flex items-center h-6 px-2 rounded-full text-[12px] font-semibold ${stileScadenza(a, oggi)}`}>{fatta ? "Completata" : testoScadenza(a.scadenza, oggi)}</span>}
           {a.stato === "in_attesa" && (
             <span className="inline-flex items-center gap-1 h-6 px-2 rounded-full text-[12px] font-semibold bg-[#FFF4D6] text-[#8A5A00]"><Hourglass size={12} /> In attesa</span>
           )}
-          {collegamento && <span className="text-[12px] text-[#5F6878] min-w-0 truncate">{testoCollegamento(a)}</span>}
+          {testoDove && <span className="text-[12px] text-[#5F6878] min-w-0 truncate">{testoDove}</span>}
         </span>
       </button>
       {href && (
@@ -72,17 +78,27 @@ const dopoGiorni = (oggi: string, g: number) => {
   return d.toISOString().slice(0, 10);
 };
 
-function Pannello({ attivita, oggi, onChiudi, onSalva, onElimina }: {
+/** Ordine scelto nel pannello: dalla lista Cose da fare l'attività va collegata a un ordine. */
+export interface OrdineScelta { id: string; cliente: string }
+export type DatiPannello = { titolo: string; nota: string; scadenza: string; stato: StatoAttivita; ordine?: OrdineScelta };
+
+export function Pannello({ attivita, oggi, onChiudi, onSalva, onElimina, ordini, ordineFisso }: {
   attivita: AttivitaVista | null;
   oggi: string;
   onChiudi: () => void;
-  onSalva: (dati: { titolo: string; nota: string; scadenza: string; stato: StatoAttivita }) => Promise<void>;
+  onSalva: (dati: DatiPannello) => Promise<void>;
   onElimina?: () => Promise<void>;
+  /** Nuova attività dalla lista generale: si sceglie l'ordine. */
+  ordini?: OrdineScelta[];
+  /** Nuova attività dalla scheda di un ordine nella lista: ordine già deciso. */
+  ordineFisso?: OrdineScelta;
 }) {
   const [titolo, setTitolo] = useState(attivita?.titolo ?? "");
   const [nota, setNota] = useState(attivita?.nota ?? "");
   const [scadenza, setScadenza] = useState(attivita?.scadenza ?? "");
   const [stato, setStato] = useState<StatoAttivita>(attivita?.stato ?? "da_fare");
+  const [ordineId, setOrdineId] = useState(ordineFisso?.id ?? "");
+  const sceltaOrdine = !attivita && !ordineFisso && !!ordini;
   const [salvando, setSalvando] = useState(false);
   const [errore, setErrore] = useState<string | null>(null);
   const [esci, setEsci] = useState(false);
@@ -103,7 +119,9 @@ function Pannello({ attivita, oggi, onChiudi, onSalva, onElimina }: {
   const salva = (e: React.FormEvent) => {
     e.preventDefault();
     if (!titolo.trim()) { setErrore("Scrivi cosa c'è da fare"); return; }
-    esegui(() => onSalva({ titolo, nota, scadenza, stato }));
+    const ordine = ordineFisso ?? ordini?.find((o) => o.id === ordineId);
+    if (sceltaOrdine && !ordine) { setErrore("Scegli l'ordine"); return; }
+    esegui(() => onSalva({ titolo, nota, scadenza, stato, ...(ordine && !attivita ? { ordine } : {}) }));
   };
 
   const rapide = [{ label: "Oggi", v: oggi }, { label: "Domani", v: dopoGiorni(oggi, 1) }, { label: "Tra 7 giorni", v: dopoGiorni(oggi, 7) }, { label: "Nessuna", v: "" }];
@@ -112,11 +130,23 @@ function Pannello({ attivita, oggi, onChiudi, onSalva, onElimina }: {
   return (
     <PannelloBasso titolo={attivita ? "Modifica attività" : "Nuova attività"} onChiudi={onChiudi} chiudi={esci}>
       <form onSubmit={salva} className="max-w-xl mx-auto space-y-4 pt-1 pb-2">
+        {ordineFisso && !attivita && (
+          <p className="text-[13px] text-[#5F6878]">Ordine <span className="font-mono">{ordineFisso.id}</span> · {ordineFisso.cliente}</p>
+        )}
         <label className="block">
           <span className="block text-[13px] font-semibold text-[#4A5566] mb-1">Cosa c&apos;è da fare</span>
           <input value={titolo} onChange={(e) => setTitolo(e.target.value)} autoFocus={!attivita} maxLength={200} enterKeyHint="done"
             placeholder="Es. Portare al fasonista le 12 zip mancanti" className={`${campo} h-12`} />
         </label>
+        {sceltaOrdine && (
+          <label className="block">
+            <span className="block text-[13px] font-semibold text-[#4A5566] mb-1">Ordine</span>
+            <select value={ordineId} onChange={(e) => setOrdineId(e.target.value)} className={`${campo} h-12`}>
+              <option value="">Scegli l&apos;ordine…</option>
+              {ordini!.map((o) => <option key={o.id} value={o.id}>{o.cliente} · {o.id.replace(/^DU-\d{4}-/, "")}</option>)}
+            </select>
+          </label>
+        )}
         <label className="block">
           <span className="block text-[13px] font-semibold text-[#4A5566] mb-1">Nota <span className="font-normal text-[#8A93A3]">(facoltativa)</span></span>
           <textarea value={nota} onChange={(e) => setNota(e.target.value)} rows={3} maxLength={2000} className={`${campo} py-2.5 resize-none`} />
@@ -162,7 +192,7 @@ function Pannello({ attivita, oggi, onChiudi, onSalva, onElimina }: {
 
 // ─── stato condiviso: elenco locale + salvataggi ────────────────
 
-function useAttivita(iniziali: AttivitaVista[], collegamento: { schedaId?: string; ordineId?: string }) {
+export function useAttivita(iniziali: AttivitaVista[], collegamento: { schedaId?: string; ordineId?: string }) {
   const router = useRouter();
   const [elenco, setElenco] = useState(iniziali);
   const [pannello, setPannello] = useState<{ attivita: AttivitaVista | null } | null>(null);
@@ -196,15 +226,16 @@ function useAttivita(iniziali: AttivitaVista[], collegamento: { schedaId?: strin
     }
   };
 
-  const salva = async (a: AttivitaVista | null, dati: { titolo: string; nota: string; scadenza: string; stato: StatoAttivita }) => {
+  const salva = async (a: AttivitaVista | null, { ordine, ...dati }: DatiPannello) => {
     if (a) {
       const r = await chiama(`/api/attivita/${a.id}`, "PATCH", dati);
       aggiorna(a.id, { titolo: r.titolo, nota: r.nota, scadenza: r.scadenza, stato: r.stato });
     } else {
-      const r = await chiama("/api/attivita", "POST", { ...dati, ...collegamento });
+      const dove = ordine ? { ordineId: ordine.id } : collegamento;
+      const r = await chiama("/api/attivita", "POST", { ...dati, ...dove });
       setElenco((l) => [...l, {
         id: r.id, titolo: r.titolo, nota: r.nota, scadenza: r.scadenza, stato: r.stato, completataIl: null,
-        scheda: null, ordineId: collegamento.ordineId ?? null, cliente: null, statoOrdine: null,
+        scheda: null, ordineId: dove.ordineId ?? null, cliente: ordine?.cliente ?? null, statoOrdine: null,
       }].sort(perScadenza));
     }
     router.refresh();
@@ -275,49 +306,19 @@ export function RiquadroAttivita({ iniziali, schedaId, ordineId, variante, titol
   );
 }
 
-// ─── vista "Cose da fare" ───────────────────────────────────────
+// ─── elenco semplice (attività delle schede di un ordine) ───────
 
-/** Tutte le attività aperte, con i filtri Oggi / In attesa / Senza data / Prossime / Tutte. */
-export function CoseDaFare({ iniziali, variante, filtroIniziale = "oggi" }: {
-  iniziali: AttivitaVista[];
-  variante: Variante;
-  filtroIniziale?: FiltroAttivita;
-}) {
+/** Attività già raccolte altrove (es. sulle schede di un ordine): righe con collegamento, senza filtri. */
+export function ElencoAttivita({ iniziali, variante }: { iniziali: AttivitaVista[]; variante: Variante }) {
   const oggi = oggiIso();
   const s = useAttivita(iniziali, {});
-  const [filtro, setFiltro] = useState<FiltroAttivita>(filtroIniziale);
-  const conta = (f: FiltroAttivita) => s.elenco.filter((a) => nelFiltro(a, f, oggi)).length;
-  // Una spunta non fa sparire la riga sotto il dito: completata qui, resta nel suo filtro, barrata.
-  const righe = s.elenco.filter((a) => nelFiltro(a, filtro, oggi) || (!aperta(a) && s.fatteQui.has(a.id) && nelFiltro({ ...a, stato: s.fatteQui.get(a.id)! }, filtro, oggi)));
-
   return (
-    <div className="space-y-3">
-      <div role="tablist" aria-label="Filtri" className={`flex gap-2 overflow-x-auto pb-1 ${variante === "mobile" ? "-mx-4 px-4" : ""}`}>
-        {FILTRI_ATTIVITA.map((f) => {
-          const n = conta(f.value);
-          const attivo = filtro === f.value;
-          return (
-            <button key={f.value} type="button" role="tab" aria-selected={attivo} onClick={() => setFiltro(f.value)}
-              className={`h-10 px-4 rounded-full border text-[14px] inline-flex items-center gap-1.5 whitespace-nowrap flex-shrink-0 ${attivo ? "bg-[#0E1B2C] border-[#0E1B2C] text-white font-semibold" : "bg-white border-[#D6D1C4] text-[#0E1B2C]"}`}>
-              {f.label}<span className={attivo ? "text-[#B7C4D8]" : "text-[#8A93A3]"}>{n}</span>
-            </button>
-          );
-        })}
-      </div>
-      <div className="bg-white border border-[#E4E0D6] rounded-2xl overflow-hidden">
-        {righe.length === 0 ? (
-          <div className="p-8 text-center text-[#5F6878] flex flex-col items-center gap-2">
-            <ListTodo size={26} className="text-[#C9C3B5]" />
-            <span className="text-[14px]">{s.elenco.length === 0 ? "Nessuna attività aperta. Si aggiungono da una scheda o da un ordine." : "Niente in questo filtro."}</span>
-          </div>
-        ) : (
-          <ul className="divide-y divide-[#EFEBE2]">
-            {righe.map((a) => (
-              <Riga key={a.id} a={a} oggi={oggi} variante={variante} collegamento onSpunta={() => s.spunta(a)} onApri={() => s.setPannello({ attivita: a })} />
-            ))}
-          </ul>
-        )}
-      </div>
+    <div className="space-y-2">
+      <ul className="bg-white border border-[#E4E0D6] rounded-2xl overflow-hidden divide-y divide-[#EFEBE2]">
+        {s.elenco.map((a) => (
+          <Riga key={a.id} a={a} oggi={oggi} variante={variante} collegamento onSpunta={() => s.spunta(a)} onApri={() => s.setPannello({ attivita: a })} />
+        ))}
+      </ul>
       {s.errore && <p role="alert" className="text-[13px] text-red-700">{s.errore}</p>}
       {s.pannello?.attivita && (
         <Pannello attivita={s.pannello.attivita} oggi={oggi} onChiudi={() => s.setPannello(null)}
