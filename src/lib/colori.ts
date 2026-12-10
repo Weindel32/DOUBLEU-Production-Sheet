@@ -95,3 +95,29 @@ export function etichettaColore(nome: string | null | undefined, codice: string 
   const rif = [chiaveFornitore(fornitore) || null, `col. ${codice}`, proprio].filter(Boolean).join(" ");
   return nome ? `${nome} · ${rif}` : rif;
 }
+
+// ── Colori della scheda ──────────────────────────────────────────────────
+// Colore base più i colori secondari (secondario, terziario…). I secondari stanno negli stessi due
+// campi di sempre, separati da "|": "Navy|Bordeaux" e "8|12". Un valore senza "|" è un solo colore.
+
+export interface ColoreScheda { nome: string; codice: string | null }
+const SEP = "|";
+
+export function coloriSecondariLista(nomi: string | null | undefined, codici: string | null | undefined): ColoreScheda[] {
+  if (!nomi?.trim()) return [];
+  const n = nomi.split(SEP), c = (codici ?? "").split(SEP);
+  return n.map((nome, i) => ({ nome: nome.trim(), codice: c[i]?.trim() || null })).filter((x) => x.nome);
+}
+
+export function coloriSecondariCampi(lista: ColoreScheda[]) {
+  const pieni = lista.filter((x) => x.nome.trim());
+  return {
+    coloriSecondari: pieni.length ? pieni.map((x) => x.nome.trim()).join(SEP) : null,
+    coloriSecondariCodice: pieni.some((x) => x.codice) ? pieni.map((x) => x.codice ?? "").join(SEP) : null,
+  };
+}
+
+/** "Secondario", "Terziario", poi "4° colore"… */
+export const ruoloSecondario = (i: number) => (["Secondario", "Terziario"][i] ?? `${i + 2}° colore`);
+/** Etichetta del campo: "Colore secondario", "Colore terziario", "4° colore". */
+export const etichettaSecondario = (i: number) => (i < 2 ? `Colore ${ruoloSecondario(i).toLowerCase()}` : ruoloSecondario(i));

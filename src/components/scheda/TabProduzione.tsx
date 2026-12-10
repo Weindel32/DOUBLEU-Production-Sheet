@@ -10,7 +10,8 @@ import {
 import { Field, SectionCard, EuroInput, numStr, inputCls, textareaCls } from "@/components/ui/Form";
 import CostoReferenza from "./CostoReferenza";
 import { vociCosto } from "@/lib/costoReferenza";
-import { coloriTessuto, dizionarioFornitore, leggiCodici, leggiNomiTessuto, nomeScheda, type VoceColore } from "@/lib/colori";
+import { coloriTessuto, dizionarioFornitore, leggiCodici, leggiNomiTessuto, nomeScheda, coloriSecondariLista, ruoloSecondario, type VoceColore } from "@/lib/colori";
+import type { ColoriMeta } from "./TabArticolo";
 
 interface MaterialeDisp {
   id: string;
@@ -46,6 +47,8 @@ interface Props {
   produttore?: string;
   /** Anagrafica dei colori dei fornitori, per i colori di ogni tessuto. */
   vociColori?: VoceColore[];
+  /** Tessuto principale e colori come sono ora nella scheda articolo. */
+  colori?: ColoriMeta;
 }
 
 export interface AcquistoRiepilogo { nome: string; quantita: string; stima: number | null }
@@ -64,7 +67,7 @@ const MARGINI_OBIETTIVO = [35, 45, 55];
 const RIGA_COLS = "grid grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_44px] gap-2.5 items-center";
 
 const TabProduzione = forwardRef<TabProduzioneHandle, Props>(function TabProduzione(
-  { scheda, onSave, materialiDisponibili, soloCosti, onRiepilogoChange, onAcquistiChange, produttore = "", quantita, capiOrdine, vociColori = [] }, ref,
+  { scheda, onSave, materialiDisponibili, soloCosti, onRiepilogoChange, onAcquistiChange, produttore = "", quantita, capiOrdine, vociColori = [], colori: coloriArticolo }, ref,
 ) {
   const [noteProduzione, setNoteProduzione] = useState(scheda.noteProduzione || "");
   const [tolleranzaTaglio, setTolleranzaTaglio] = useState(scheda.tolleranzaTaglio || "");
@@ -171,6 +174,41 @@ const TabProduzione = forwardRef<TabProduzioneHandle, Props>(function TabProduzi
     salva({ consumi: nuovi });
   };
 
+  // ── Consumo per colore della scheda ──────────────────────
+  // I colori si scelgono nella scheda articolo: qui per il tessuto principale si chiede solo il consumo di
+  // ognuno. Il colore base è la riga del tessuto senza colore; gli altri sono righe col loro colore.
+  const art = coloriArticolo ?? {
+    tessutoPrincipale: scheda.tessutoPrincipale || "", coloreBase: scheda.coloreBase || "", coloreBaseCodice: scheda.coloreBaseCodice || "",
+    coloriSecondari: scheda.coloriSecondari || "", coloriSecondariCodice: scheda.coloriSecondariCodice || "",
+  };
+  const principale = materialiDisponibili.find((m) => m.nome === art.tessutoPrincipale);
+  const coloriArt = [
+    ...(art.coloreBase ? [{ ruolo: "Base", nome: art.coloreBase, codice: art.coloreBaseCodice || null, base: true }] : []),
+    ...coloriSecondariLista(art.coloriSecondari, art.coloriSecondariCodice).map((c, i) => ({ ruolo: ruoloSecondario(i), ...c, base: false })),
+  ];
+  const rigaDelColore = (c: ConsumoMateriale, col: (typeof coloriArt)[number]) =>
+    !!principale && c.materialeId === principale.id && (
+      col.base && !c.colore && !c.codiceColore ||
+      (col.codice ? c.codiceColore === col.codice : !c.codiceColore && c.colore === col.nome));
+  const coloreDellaRiga = (c: ConsumoMateriale) => coloriArt.find((col) => rigaDelColore(c, col));
+  const coloriSenzaConsumo = principale ? coloriArt.filter((col) => !consumi.some((c) => rigaDelColore(c, col))) : [];
+  const [nuoviStr, setNuoviStr] = useState<Record<string, string>>({});
+  const chiaveColore = (col: { nome: string; codice: string | null }) => `${col.codice ?? ""}|${col.nome}`;
+  const aggiungiConsumoColore = (col: (typeof coloriArt)[number]) => {
+    const k = chiaveColore(col), raw = nuoviStr[k] ?? "", n = parseNum(raw);
+    if (!principale || !(n && n > 0)) return;
+    const riga: ConsumoMateriale = {
+      materialeId: principale.id, nomeM: principale.nome, consumoPerCapo: n, unita: principale.unitaMisura === "pz" ? "pz" : "m",
+      costoUnitario: calcolaCostoUnitarioConsumo(principale),
+      ...(col.base ? {} : { colore: col.nome, codiceColore: col.codice }),
+    };
+    const nuovi = [...consumi, riga];
+    setConsumi(nuovi);
+    setConsumiStr((prev) => [...prev, raw]);
+    setNuoviStr((prev) => { const resto = { ...prev }; delete resto[k]; return resto; });
+    salva({ consumi: nuovi });
+  };
+
   const aggiornaConsumoStr = (idx: number, raw: string) => {
     setConsumiStr((prev) => prev.map((s, i) => i === idx ? raw : s));
     const n = parseNum(raw);
@@ -242,7 +280,8 @@ const TabProduzione = forwardRef<TabProduzioneHandle, Props>(function TabProduzi
   const acquistiNominati = consumi.flatMap((c) => {
     const mat = materialiDisponibili.find((m) => m.id === c.materialeId);
     const a = mat ? calcolaAcquistoMateriale(mat, c.consumoPerCapo, totalePezzi) : null;
-    return a && mat ? [{ ...a, nome: mat.nome + (c.colore ? ` · ${c.colore}` : "") }] : [];
+    const colore = c.colore || (coloriArt.length > 1 ? coloreDellaRiga(c)?.nome : null);
+    return a && mat ? [{ ...a, nome: mat.nome + (colore ? ` · ${colore}` : "") }] : [];
   });
   const acquisti = acquistiNominati;
   const firmaAcquisti = acquistiNominati.map((a) => `${a.nome}:${a.daComprare}${a.unita}:${a.stima}`).join("|");
@@ -297,6 +336,7 @@ const TabProduzione = forwardRef<TabProduzioneHandle, Props>(function TabProduzi
                 const kgPerM = mat ? calcolaKgPerMetroLineare(mat) : null;
                 const acquisto = mat ? calcolaAcquistoMateriale(mat, c.consumoPerCapo, totalePezzi) : null;
                 const colori = coloriMateriale(mat);
+                const delColore = coloreDellaRiga(c);
                 const fuoriCartella = !!c.codiceColore && !colori.some((x) => x.codice === c.codiceColore);
                 return (
                   <div key={i} className="border-t border-[#EFEBE2] py-1.5">
@@ -321,7 +361,12 @@ const TabProduzione = forwardRef<TabProduzioneHandle, Props>(function TabProduzi
                         <Trash2 size={17} />
                       </button>
                     </div>
-                    {(colori.length > 0 || c.codiceColore) && (
+                    {delColore && (
+                      <div className="mt-1 text-xs text-[#5F6878]">
+                        {delColore.ruolo} · <strong className="text-[#0E1B2C]">{delColore.nome}</strong>{delColore.codice ? ` col. ${delColore.codice}` : ""}
+                      </div>
+                    )}
+                    {!delColore && (colori.length > 0 || c.codiceColore) && (
                       <label className="mt-1.5 flex items-center gap-2 text-xs text-[#5F6878]">
                         Colore
                         <select value={c.codiceColore ?? ""} onChange={(e) => cambiaColore(i, e.target.value)}
@@ -349,6 +394,31 @@ const TabProduzione = forwardRef<TabProduzioneHandle, Props>(function TabProduzi
                         {" · stima "}{acquisto.stima !== null ? <strong className="text-[#0E1B2C]">{formatEuro(acquisto.stima)}</strong> : <span className="text-[#A8461F]">manca il prezzo</span>}
                       </div>
                     )}
+                  </div>
+                );
+              })}
+              {coloriSenzaConsumo.map((col) => {
+                const k = chiaveColore(col);
+                const isPz = principale?.unitaMisura === "pz";
+                return (
+                  <div key={k} className="border-t border-[#EFEBE2] py-1.5">
+                    <div className={RIGA_COLS}>
+                      <span className="text-sm">
+                        <span className="font-medium">{principale!.nome}</span>
+                        <span className="text-[#5F6878]"> · {col.ruolo.toLowerCase()} </span>
+                        <strong>{col.nome}</strong>{col.codice && <span className="text-[#5F6878]"> col. {col.codice}</span>}
+                      </span>
+                      <span className="flex items-center gap-1 h-11 border border-dashed border-[#C9A27A] rounded-[10px] bg-[#FFFBF5] px-3 focus-within:border-[#1F3A68]">
+                        <input
+                          type="text" inputMode="decimal" aria-label={`Consumo per capo del colore ${col.nome}`}
+                          value={nuoviStr[k] ?? ""} onChange={(e) => setNuoviStr((prev) => ({ ...prev, [k]: e.target.value }))}
+                          onBlur={() => aggiungiConsumoColore(col)} onKeyDown={(e) => { if (e.key === "Enter") aggiungiConsumoColore(col); }}
+                          placeholder="0" className="w-full min-w-0 border-0 !shadow-none bg-transparent p-0 text-right font-mono text-[15px]"
+                        />
+                        <span className="text-[#5F6878] text-sm">{isPz ? "pz" : "m"}</span>
+                      </span>
+                      <span className="col-span-3 text-xs text-[#A8461F]">Manca il consumo di questo colore</span>
+                    </div>
                   </div>
                 );
               })}

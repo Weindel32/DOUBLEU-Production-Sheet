@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { NextRequest, NextResponse } from "next/server";
 import { CATEGORIE_ELASTICO, calcolaCostoUnitarioConsumo, normalizzaTipo, totaleCampione, totaleSviluppo } from "@/lib/utils";
 import type { ConsumoMateriale, Campione } from "@/types";
-import { etichettaColore } from "@/lib/colori";
+import { coloriSecondariLista, etichettaColore } from "@/lib/colori";
 import { riferimentoColori } from "@/lib/coloriServer";
 import { creaPdfScheda, type Coppia, type DatiSchedaPdf } from "@/lib/pdf/schedaPdf";
 import { totaliReferenza, vociCosto } from "@/lib/costoReferenza";
@@ -145,7 +145,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
       ["Tessuto principale", scheda.tessutoPrincipale], ["Peso tessuto", scheda.pesoTessuto], ["Altezza tessuto", scheda.altezzaTessuto],
       ["Costina", scheda.tessutoSecondario], ["Peso costina", scheda.pesoTessutoSecondario],
       ["Colore base", etichettaColore(scheda.coloreBase, scheda.coloreBaseCodice, rif.fornitore, rif.nomeFornitore(scheda.coloreBaseCodice))],
-      ["Colori secondari articolo", etichettaColore(scheda.coloriSecondari, scheda.coloriSecondariCodice, rif.fornitore, rif.nomeFornitore(scheda.coloriSecondariCodice))],
+      ["Colori secondari articolo", coloriSecondariLista(scheda.coloriSecondari, scheda.coloriSecondariCodice).map((c) => etichettaColore(c.nome, c.codice, rif.fornitore, rif.nomeFornitore(c.codice))).join(" · ") || null],
       ["Collo", scheda.collo], ["Maniche", scheda.maniche],
     ],
     noteSpecifiche: scheda.noteSpecifiche,

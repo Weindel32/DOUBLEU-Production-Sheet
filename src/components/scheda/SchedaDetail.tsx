@@ -9,7 +9,7 @@ import {
   STATI_SCHEDA, StatoScheda, TIPI_SCHEDA, normalizzaTipo, baseScheda, formatData, formatOra, formatEuro,
   calcolaTotaleQuantita, totaleSviluppo, type RiepilogoCosti,
 } from "@/lib/utils";
-import TabArticolo, { type TabArticoloHandle } from "./TabArticolo";
+import TabArticolo, { type TabArticoloHandle, type ColoriMeta } from "./TabArticolo";
 import TabPersonalizzazione, { type TabPersonalizzazioneHandle } from "./TabPersonalizzazione";
 import TabMisure, { type TabMisureHandle } from "./TabMisure";
 import TabProduzione, { type TabProduzioneHandle, type AcquistoRiepilogo } from "./TabProduzione";
@@ -79,6 +79,11 @@ export default function SchedaDetail({ scheda, clientiDisponibili, loghiDisponib
   const [meta, setMeta] = useState({
     nomeArticolo: scheda.nomeArticolo, codice: scheda.codice, categoria: scheda.categoria || "", codiceModello: scheda.codiceModello || "",
     produttore: scheda.produttore || "",
+  });
+  // Tessuto e colori come sono ora nella scheda articolo: i Materiali chiedono il consumo di ogni colore.
+  const [colori, setColori] = useState<ColoriMeta>({
+    tessutoPrincipale: scheda.tessutoPrincipale || "", coloreBase: scheda.coloreBase || "", coloreBaseCodice: scheda.coloreBaseCodice || "",
+    coloriSecondari: scheda.coloriSecondari || "", coloriSecondariCodice: scheda.coloriSecondariCodice || "",
   });
   // Categoria e modello cambiati in Articolo decidono subito l'elastico in Misure, senza ricaricare
   const schedaMisure = useMemo(() => ({ ...scheda, categoria: meta.categoria, codiceModello: meta.codiceModello }), [scheda, meta.categoria, meta.codiceModello]);
@@ -324,7 +329,7 @@ export default function SchedaDetail({ scheda, clientiDisponibili, loghiDisponib
 
             <section id="sez-articolo" className="scheda-section">
               <TabArticolo ref={tabArticoloRef} scheda={scheda} onSave={handleSave} clienti={clientiDisponibili}
-                materiali={materialiDisponibili} modelli={modelli} vociColori={vociColori} clientiOrderApp={clientiOrderApp} ordiniOrderApp={ordiniOrderApp} onMetaChange={(m) => setMeta((prev) => ({ ...prev, ...m }))} />
+                materiali={materialiDisponibili} modelli={modelli} vociColori={vociColori} clientiOrderApp={clientiOrderApp} ordiniOrderApp={ordiniOrderApp} onMetaChange={({ colori: c, ...m }) => { if (c) setColori(c); setMeta((prev) => ({ ...prev, ...m })); }} />
             </section>
 
             {!isCosto && (
@@ -343,7 +348,7 @@ export default function SchedaDetail({ scheda, clientiDisponibili, loghiDisponib
 
             <TabProduzione ref={tabProduzioneRef} scheda={scheda} onSave={handleSave} materialiDisponibili={materialiDisponibili}
               soloCosti={isCosto} quantita={quantita} capiOrdine={capiOrdine} onRiepilogoChange={setRiepilogo} onAcquistiChange={setAcquisti} produttore={meta.produttore}
-              vociColori={vociColori} />
+              vociColori={vociColori} colori={colori} />
 
             <section id="sez-campioni" className="scheda-section">
               <TabCampioni scheda={scheda} onSave={handleSave} onTotaleChange={(totale, numero) => setSviluppo({ totale, numero })} />
