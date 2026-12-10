@@ -190,7 +190,16 @@ const TabProduzione = forwardRef<TabProduzioneHandle, Props>(function TabProduzi
     !!principale && c.materialeId === principale.id && (
       col.base && !c.colore && !c.codiceColore ||
       (col.codice ? c.codiceColore === col.codice : !c.codiceColore && c.colore === col.nome));
-  const coloreDellaRiga = (c: ConsumoMateriale) => coloriArt.find((col) => rigaDelColore(c, col));
+  // Ogni colore ha una sola riga, la prima che gli corrisponde: un'altra riga uguale (es. tessuto aggiunto
+  // di nuovo senza colore) è un doppione, da assegnare a un altro colore o da eliminare.
+  const coloreDellaRiga = (c: ConsumoMateriale, i = consumi.indexOf(c)) => {
+    const col = coloriArt.find((x) => rigaDelColore(c, x));
+    return col && consumi.findIndex((x) => rigaDelColore(x, col)) === i ? col : undefined;
+  };
+  const doppioneDi = (c: ConsumoMateriale, i: number) => {
+    const col = coloriArt.find((x) => rigaDelColore(c, x));
+    return col && !coloreDellaRiga(c, i) ? col : undefined;
+  };
   const coloriSenzaConsumo = principale ? coloriArt.filter((col) => !consumi.some((c) => rigaDelColore(c, col))) : [];
   const [nuoviStr, setNuoviStr] = useState<Record<string, string>>({});
   const chiaveColore = (col: { nome: string; codice: string | null }) => `${col.codice ?? ""}|${col.nome}`;
@@ -336,7 +345,8 @@ const TabProduzione = forwardRef<TabProduzioneHandle, Props>(function TabProduzi
                 const kgPerM = mat ? calcolaKgPerMetroLineare(mat) : null;
                 const acquisto = mat ? calcolaAcquistoMateriale(mat, c.consumoPerCapo, totalePezzi) : null;
                 const colori = coloriMateriale(mat);
-                const delColore = coloreDellaRiga(c);
+                const delColore = coloreDellaRiga(c, i);
+                const doppione = doppioneDi(c, i);
                 const fuoriCartella = !!c.codiceColore && !colori.some((x) => x.codice === c.codiceColore);
                 return (
                   <div key={i} className="border-t border-[#EFEBE2] py-1.5">
@@ -364,6 +374,11 @@ const TabProduzione = forwardRef<TabProduzioneHandle, Props>(function TabProduzi
                     {delColore && (
                       <div className="mt-1 text-xs text-[#5F6878]">
                         {delColore.ruolo} · <strong className="text-[#0E1B2C]">{delColore.nome}</strong>{delColore.codice ? ` col. ${delColore.codice}` : ""}
+                      </div>
+                    )}
+                    {doppione && (
+                      <div className="mt-1 text-xs text-[#A8461F]">
+                        Riga doppia: {doppione.nome} ha già il suo consumo qui sopra. Scegli un altro colore o elimina la riga.
                       </div>
                     )}
                     {!delColore && (colori.length > 0 || c.codiceColore) && (
