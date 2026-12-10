@@ -5,7 +5,7 @@ import { PlusCircle, Trash2, ExternalLink, X } from "lucide-react";
 import { TECNICHE_LOGO, POSIZIONI_LOGO } from "@/lib/utils";
 import type { SchedaCompleta, LogoSchedaCompleto } from "@/types";
 import ColorPickerNamed from "@/components/ui/ColorPickerNamed";
-import { etichetteColori } from "@/lib/colori";
+import { etichetteColori, leggiColoriPersonalizzazione, scriviColoriPersonalizzazione, type VoceColorePers } from "@/lib/colori";
 
 interface Props {
   scheda: SchedaCompleta;
@@ -25,34 +25,12 @@ const DESTINAZIONI_COLORE = [
   "Altro",
 ];
 
-interface ColoreSecondarioVoce {
-  id: string;
-  colore: string;
-  destinazione: string;
-  altroTesto: string;
-}
-
-function parseColoriSecondari(raw: string | null | undefined): ColoreSecondarioVoce[] {
-  if (!raw) return [];
-  try {
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      return parsed.map((v: Omit<ColoreSecondarioVoce, "id">) => ({
-        ...v,
-        id: Math.random().toString(36).slice(2),
-      }));
-    }
-  } catch {
-    // Legacy: single plain string
-  }
-  return [{ id: Math.random().toString(36).slice(2), colore: raw, destinazione: "", altroTesto: "" }];
-}
-
-function serializeColoriSecondari(voci: ColoreSecondarioVoce[]): string {
-  return JSON.stringify(
-    voci.map(({ id: _id, ...rest }) => rest)
-  );
-}
+// Voce a schermo: il colore con tutte le sue destinazioni, più un id per React.
+type ColoreSecondarioVoce = VoceColorePers & { id: string };
+const nuovoId = () => Math.random().toString(36).slice(2);
+const parseColoriSecondari = (raw: string | null | undefined): ColoreSecondarioVoce[] =>
+  leggiColoriPersonalizzazione(raw).map((v) => ({ ...v, id: nuovoId() }));
+const serializeColoriSecondari = (voci: ColoreSecondarioVoce[]) => scriviColoriPersonalizzazione(voci);
 
 const TabPersonalizzazione = forwardRef<TabPersonalizzazioneHandle, Props>(function TabPersonalizzazione({ scheda, onSave, loghiDisponibili }, ref) {
   const [loghi, setLoghi] = useState<LogoSchedaCompleto[]>(scheda.loghi || []);
@@ -65,7 +43,7 @@ const TabPersonalizzazione = forwardRef<TabPersonalizzazioneHandle, Props>(funct
   const salvaAll = async () => {
     await onSave({
       colorePrincipale,
-      coloreSecondario: coloriSecondari.length > 0 ? serializeColoriSecondari(coloriSecondari) : null,
+      coloreSecondario: serializeColoriSecondari(coloriSecondari),
       notePersonalizzazione,
     });
   };
@@ -99,25 +77,25 @@ const TabPersonalizzazione = forwardRef<TabPersonalizzazioneHandle, Props>(funct
   };
 
   // --- Colori secondari multipli ---
-  // Secondario, terziario…: lo stesso colore su più destinazioni ha la stessa etichetta.
+  // Secondario, terziario… nell'ordine: ogni colore una volta, con le sue destinazioni.
   const etichette = etichetteColori(colorePrincipale, coloriSecondari.map((v) => v.colore));
 
   const aggiungiColoreSecondario = () => {
     setColoriSecondari((prev) => [
       ...prev,
-      { id: Math.random().toString(36).slice(2), colore: "", destinazione: "", altroTesto: "" },
+      { id: nuovoId(), colore: "", destinazioni: [], altroTesto: "" },
     ]);
   };
 
   const rimuoviColoreSecondario = (id: string) => {
     const aggiornate = coloriSecondari.filter((v) => v.id !== id);
     setColoriSecondari(aggiornate);
-    onSave({ coloreSecondario: aggiornate.length > 0 ? serializeColoriSecondari(aggiornate) : null });
+    onSave({ coloreSecondario: serializeColoriSecondari(aggiornate) });
   };
 
   const aggiornaColoreSecondario = (
     id: string,
-    field: keyof Omit<ColoreSecondarioVoce, "id">,
+    field: "colore" | "altroTesto",
     val: string
   ) => {
     const aggiornate = coloriSecondari.map((v) => (v.id === id ? { ...v, [field]: val } : v));
@@ -126,7 +104,18 @@ const TabPersonalizzazione = forwardRef<TabPersonalizzazioneHandle, Props>(funct
   };
 
   const salvaColoreSecondario = (aggiornate: ColoreSecondarioVoce[]) => {
-    onSave({ coloreSecondario: aggiornate.length > 0 ? serializeColoriSecondari(aggiornate) : null });
+    onSave({ coloreSecondario: serializeColoriSecondari(aggiornate) });
+  };
+
+  // Destinazioni: più d'una per colore (il Bordeaux va su striscia, colletto e bordino).
+  const cambiaDestinazione = (id: string, d: string) => {
+    const aggiornate = coloriSecondari.map((v) => v.id !== id ? v : {
+      ...v,
+      destinazioni: v.destinazioni.includes(d) ? v.destinazioni.filter((x) => x !== d) : [...v.destinazioni, d],
+      ...(d === "Altro" && v.destinazioni.includes(d) ? { altroTesto: "" } : {}),
+    });
+    setColoriSecondari(aggiornate);
+    salvaColoreSecondario(aggiornate);
   };
 
   return (
@@ -306,28 +295,20 @@ const TabPersonalizzazione = forwardRef<TabPersonalizzazioneHandle, Props>(funct
                         placeholder="es. Bianco"
                       />
                       <div>
-                        <div className="text-xs text-[#5F6878] mb-1">Destinazione</div>
-                        <select
-                          value={voce.destinazione}
-                          onChange={(e) => {
-                            const aggiornate = aggiornaColoreSecondario(
-                              voce.id,
-                              "destinazione",
-                              e.target.value
+                        <div className="text-xs text-[#5F6878] mb-1">Destinazioni <span className="text-[#8A93A3]">(anche più d&apos;una)</span></div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {DESTINAZIONI_COLORE.map((d) => {
+                            const on = voce.destinazioni.includes(d);
+                            return (
+                              <button key={d} type="button" aria-pressed={on} onClick={() => cambiaDestinazione(voce.id, d)}
+                                className={`h-8 px-2.5 rounded-full border text-xs transition-colors ${on ? "bg-[#0E1B2C] border-[#0E1B2C] text-white font-semibold" : "bg-white border-[#D6D1C4] text-[#4A5566] hover:border-[#0E1B2C]/40"}`}>
+                                {d}
+                              </button>
                             );
-                            salvaColoreSecondario(aggiornate);
-                          }}
-                          className="w-full text-xs text-[#4A5566] border border-[#E4E0D6] rounded p-1.5"
-                        >
-                          <option value="">— Seleziona destinazione —</option>
-                          {DESTINAZIONI_COLORE.map((d) => (
-                            <option key={d} value={d}>
-                              {d}
-                            </option>
-                          ))}
-                        </select>
+                          })}
+                        </div>
                       </div>
-                      {voce.destinazione === "Altro" && (
+                      {voce.destinazioni.includes("Altro") && (
                         <input
                           type="text"
                           value={voce.altroTesto}

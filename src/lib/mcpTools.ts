@@ -11,7 +11,7 @@ import { prezzoListino } from "@/lib/materiali";
 import { FASI_PRODUZIONE, avanzamento, leggiFasi, statoFase } from "@/lib/fasi";
 import { TIPI_COSTO_DB, MARGINE_MINIMO } from "@/lib/utils";
 import { elencoAttivita } from "@/lib/attivitaServer";
-import { coloriSecondariLista, etichetteColori } from "@/lib/colori";
+import { coloriSecondariLista, etichetteColori, leggiColoriPersonalizzazione, testoDestinazioni } from "@/lib/colori";
 import { etichettaStato, giorniAllaScadenza, nelFiltro, oggiIso, type AttivitaVista } from "@/lib/attivita";
 
 export class ErroreUtente extends Error {}
@@ -254,10 +254,9 @@ async function leggiScheda(args: Record<string, unknown>) {
   campo("Colore principale personalizzazione", s.colorePrincipale);
   {
     // Colori della personalizzazione: secondario, terziario… con la loro destinazione.
-    let voci: { colore?: string; destinazione?: string; altroTesto?: string }[] = [];
-    try { const v = JSON.parse(s.coloreSecondario ?? "[]"); voci = Array.isArray(v) ? v : []; } catch { voci = s.coloreSecondario ? [{ colore: s.coloreSecondario }] : []; }
-    const etichette = etichetteColori(s.colorePrincipale, voci.map((v) => v.colore ?? ""));
-    voci.forEach((v, i) => campo(`${etichette[i]} personalizzazione`, [v.colore, v.destinazione === "Altro" ? v.altroTesto : v.destinazione].filter(Boolean).join(" · ")));
+    const voci = leggiColoriPersonalizzazione(s.coloreSecondario);
+    const etichette = etichetteColori(s.colorePrincipale, voci.map((v) => v.colore));
+    voci.forEach((v, i) => campo(`${etichette[i]} personalizzazione`, [v.colore, testoDestinazioni(v)].filter(Boolean).join(" · ")));
   }
   campo("Note specifiche", s.noteSpecifiche);
 

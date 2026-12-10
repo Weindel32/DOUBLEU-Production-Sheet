@@ -137,3 +137,35 @@ export function etichetteColori(principale: string | null | undefined, colori: s
     return etichettaSecondario(ordine.indexOf(k(c)));
   });
 }
+
+// ── Colori della personalizzazione ────────────────────────────────────────
+// Ogni colore una volta sola, con tutte le sue destinazioni (es. Bordeaux: striscia, colletto, bordino).
+// Le schede salvate prima avevano una destinazione per voce e lo stesso colore ripetuto: si uniscono.
+
+export interface VoceColorePers { colore: string; destinazioni: string[]; altroTesto: string }
+
+export function leggiColoriPersonalizzazione(raw: string | null | undefined): VoceColorePers[] {
+  if (!raw) return [];
+  let arr: unknown;
+  try { arr = JSON.parse(raw); } catch { return [{ colore: raw, destinazioni: [], altroTesto: "" }]; }
+  if (!Array.isArray(arr)) return [{ colore: raw, destinazioni: [], altroTesto: "" }];
+  const voci: VoceColorePers[] = [];
+  for (const v of arr as { colore?: string; destinazione?: string; destinazioni?: string[]; altroTesto?: string }[]) {
+    const colore = (v.colore ?? "").trim();
+    const destinazioni = Array.isArray(v.destinazioni) ? v.destinazioni : v.destinazione ? [v.destinazione] : [];
+    const altro = (v.altroTesto ?? "").trim();
+    const stessa = colore ? voci.find((x) => x.colore.toLowerCase() === colore.toLowerCase()) : undefined;
+    if (!stessa) { voci.push({ colore, destinazioni: [...new Set(destinazioni)], altroTesto: altro }); continue; }
+    for (const d of destinazioni) if (!stessa.destinazioni.includes(d)) stessa.destinazioni.push(d);
+    if (altro && !stessa.altroTesto.split(" / ").includes(altro)) stessa.altroTesto = [stessa.altroTesto, altro].filter(Boolean).join(" / ");
+  }
+  return voci;
+}
+
+export function scriviColoriPersonalizzazione(voci: VoceColorePers[]): string | null {
+  return voci.length ? JSON.stringify(voci.map(({ colore, destinazioni, altroTesto }) => ({ colore, destinazioni, altroTesto }))) : null;
+}
+
+/** "Striscia orizzontale, Colletto, Bordino manica"; "Altro" diventa il testo scritto. */
+export const testoDestinazioni = (v: VoceColorePers) =>
+  v.destinazioni.map((d) => (d === "Altro" ? v.altroTesto || "Altro" : d)).join(", ");
