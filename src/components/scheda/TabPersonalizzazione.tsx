@@ -5,6 +5,7 @@ import { PlusCircle, Trash2, ExternalLink, X } from "lucide-react";
 import { TECNICHE_LOGO, POSIZIONI_LOGO } from "@/lib/utils";
 import type { SchedaCompleta, LogoSchedaCompleto } from "@/types";
 import ColorPickerNamed from "@/components/ui/ColorPickerNamed";
+import { etichetteColori } from "@/lib/colori";
 
 interface Props {
   scheda: SchedaCompleta;
@@ -98,6 +99,8 @@ const TabPersonalizzazione = forwardRef<TabPersonalizzazioneHandle, Props>(funct
   };
 
   // --- Colori secondari multipli ---
+  // Secondario, terziario…: lo stesso colore su più destinazioni ha la stessa etichetta.
+  const etichette = etichetteColori(colorePrincipale, coloriSecondari.map((v) => v.colore));
 
   const aggiungiColoreSecondario = () => {
     setColoriSecondari((prev) => [
@@ -274,19 +277,19 @@ const TabPersonalizzazione = forwardRef<TabPersonalizzazioneHandle, Props>(funct
 
             {/* Colori secondari multipli */}
             <div>
-              <label className="text-xs text-[#5F6878] block mb-2">Colori secondari</label>
+              <label className="text-xs text-[#5F6878] block mb-2">Altri colori</label>
 
               {coloriSecondari.length === 0 ? (
-                <div className="text-xs text-[#5F6878] italic mb-2">Nessun colore secondario</div>
+                <div className="text-xs text-[#5F6878] italic mb-2">Nessun altro colore</div>
               ) : (
                 <div className="space-y-2 mb-2">
-                  {coloriSecondari.map((voce) => (
+                  {coloriSecondari.map((voce, i) => (
                     <div
                       key={voce.id}
                       className="border border-[#E4E0D6] rounded-lg p-2.5 space-y-2"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-xs text-[#4A5566] font-medium">Colore secondario</span>
+                        <span className="text-xs text-[#4A5566] font-medium">{etichette[i]}</span>
                         <button
                           onClick={() => rimuoviColoreSecondario(voce.id)}
                           className="text-[#5F6878] hover:text-red-700 transition-colors"
@@ -346,7 +349,7 @@ const TabPersonalizzazione = forwardRef<TabPersonalizzazioneHandle, Props>(funct
                 className="w-full flex items-center justify-center gap-1.5 border border-dashed border-[#D6D1C4] rounded-lg py-1.5 text-xs text-[#4A5566] hover:border-blue-500/50 hover:text-[#1F3A68] transition-colors"
               >
                 <PlusCircle size={13} />
-                Aggiungi colore secondario
+                Aggiungi colore
               </button>
             </div>
           </div>

@@ -121,3 +121,19 @@ export function coloriSecondariCampi(lista: ColoreScheda[]) {
 export const ruoloSecondario = (i: number) => (["Secondario", "Terziario"][i] ?? `${i + 2}° colore`);
 /** Etichetta del campo: "Colore secondario", "Colore terziario", "4° colore". */
 export const etichettaSecondario = (i: number) => (i < 2 ? `Colore ${ruoloSecondario(i).toLowerCase()}` : ruoloSecondario(i));
+
+/**
+ * Etichetta dei colori dopo il principale, nell'ordine in cui compaiono: il primo colore diverso è il
+ * secondario, il successivo il terziario… Lo stesso colore su più destinazioni (es. Bordeaux su striscia,
+ * colletto e bordino) ha sempre la stessa etichetta.
+ */
+export function etichetteColori(principale: string | null | undefined, colori: string[]): string[] {
+  const k = (c: string | null | undefined) => (c ?? "").trim().toLowerCase();
+  const ordine: string[] = [];
+  return colori.map((c) => {
+    if (!k(c)) return "Colore";
+    if (principale && k(c) === k(principale)) return "Colore principale";
+    if (!ordine.includes(k(c))) ordine.push(k(c));
+    return etichettaSecondario(ordine.indexOf(k(c)));
+  });
+}

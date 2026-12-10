@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { NextRequest, NextResponse } from "next/server";
 import { CATEGORIE_ELASTICO, calcolaCostoUnitarioConsumo, normalizzaTipo, totaleCampione, totaleSviluppo } from "@/lib/utils";
 import type { ConsumoMateriale, Campione } from "@/types";
-import { coloriSecondariLista, etichettaColore } from "@/lib/colori";
+import { coloriSecondariLista, etichettaColore, etichetteColori } from "@/lib/colori";
 import { riferimentoColori } from "@/lib/coloriServer";
 import { creaPdfScheda, type Coppia, type DatiSchedaPdf } from "@/lib/pdf/schedaPdf";
 import { totaliReferenza, vociCosto } from "@/lib/costoReferenza";
@@ -30,9 +30,14 @@ function righeColori(principale: string | null, secondariRaw: string | null) {
   if (secondariRaw) {
     try {
       const arr = JSON.parse(secondariRaw);
-      if (Array.isArray(arr))
-        for (const v of arr as { colore: string; destinazione: string; altroTesto?: string }[])
-          righe.push({ colore: v.colore || "", hex: hex(v.colore || ""), destinazione: v.destinazione === "Altro" && v.altroTesto ? v.altroTesto : v.destinazione || "" });
+      if (Array.isArray(arr)) {
+        const voci = arr as { colore: string; destinazione: string; altroTesto?: string }[];
+        const etichette = etichetteColori(principale, voci.map((v) => v.colore || ""));
+        voci.forEach((v, i) => {
+          const dest = v.destinazione === "Altro" && v.altroTesto ? v.altroTesto : v.destinazione || "";
+          righe.push({ colore: v.colore || "", hex: hex(v.colore || ""), destinazione: [etichette[i], dest].filter(Boolean).join(" · ") });
+        });
+      }
     } catch {
       righe.push({ colore: secondariRaw, hex: hex(secondariRaw), destinazione: "" });
     }
