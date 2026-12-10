@@ -19,7 +19,7 @@ export interface SchedaAcquisto {
   codice: string;
   nomeArticolo: string;
   quantitaTaglia: Record<string, number> | null;
-  consumoMateriale: { materialeId: string; consumoPerCapo: number }[] | null;
+  consumoMateriale: { materialeId: string; consumoPerCapo: number; colore?: string | null; codiceColore?: string | null }[] | null;
   tessutoPrincipale?: string | null;
   tessutoSecondario?: string | null;
   coloreBase?: string | null;
@@ -48,8 +48,9 @@ export interface Fabbisogno {
 }
 
 /**
- * Fabbisogno netto di una scheda. Il colore si sa solo per il tessuto principale (colore base, col suo
- * codice fornitore) e per la costina (stesso colore base, il codice è del fornitore del principale).
+ * Fabbisogno netto di una scheda. Una riga con il suo colore (capi a più colori) compra quel colore.
+ * Senza colore vale il colore base: per il tessuto principale col suo codice fornitore, per la
+ * costina senza codice (il codice è del fornitore del principale).
  */
 export function fabbisognoScheda(s: SchedaAcquisto, materiali: MaterialeAcquisto[]): Fabbisogno[] {
   const { capi } = capiAcquisto(s);
@@ -59,10 +60,11 @@ export function fabbisognoScheda(s: SchedaAcquisto, materiali: MaterialeAcquisto
     if (!materiale || !(c.consumoPerCapo > 0)) return [];
     const principale = !!s.tessutoPrincipale && materiale.nome === s.tessutoPrincipale;
     const costina = !principale && !!s.tessutoSecondario && materiale.nome === s.tessutoSecondario;
+    const proprio = !!(c.colore || c.codiceColore);
     return [{
       materiale,
-      colore: principale || costina ? s.coloreBase || null : null,
-      codiceColore: principale ? s.coloreBaseCodice || null : null,
+      colore: proprio ? c.colore || null : principale || costina ? s.coloreBase || null : null,
+      codiceColore: proprio ? c.codiceColore || null : principale ? s.coloreBaseCodice || null : null,
       consumoPerCapo: c.consumoPerCapo,
       quantita: capi * c.consumoPerCapo,
     }];

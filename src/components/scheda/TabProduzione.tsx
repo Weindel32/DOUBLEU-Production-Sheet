@@ -10,6 +10,7 @@ import {
 import { Field, SectionCard, EuroInput, numStr, inputCls, textareaCls } from "@/components/ui/Form";
 import CostoReferenza from "./CostoReferenza";
 import { vociCosto } from "@/lib/costoReferenza";
+import { coloriTessuto, dizionarioFornitore, leggiCodici, leggiNomiTessuto, nomeScheda, type VoceColore } from "@/lib/colori";
 
 interface MaterialeDisp {
   id: string;
@@ -22,6 +23,9 @@ interface MaterialeDisp {
   unitaPeso: string | null;
   larghezza: string | null;
   fornitore?: string | null;
+  /** Codici colore del tessuto e nomi validi solo qui: per scegliere il colore di ogni consumo. */
+  colori?: string | null;
+  coloriNomi?: string | null;
 }
 
 interface Props {
@@ -40,6 +44,8 @@ interface Props {
   onAcquistiChange?: (a: AcquistoRiepilogo[]) => void;
   /** Fasonista della scheda, per la riga Confezione del costo della referenza. */
   produttore?: string;
+  /** Anagrafica dei colori dei fornitori, per i colori di ogni tessuto. */
+  vociColori?: VoceColore[];
 }
 
 export interface AcquistoRiepilogo { nome: string; quantita: string; stima: number | null }
@@ -58,7 +64,7 @@ const MARGINI_OBIETTIVO = [35, 45, 55];
 const RIGA_COLS = "grid grid-cols-[minmax(0,2.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_44px] gap-2.5 items-center";
 
 const TabProduzione = forwardRef<TabProduzioneHandle, Props>(function TabProduzione(
-  { scheda, onSave, materialiDisponibili, soloCosti, onRiepilogoChange, onAcquistiChange, produttore = "", quantita, capiOrdine }, ref,
+  { scheda, onSave, materialiDisponibili, soloCosti, onRiepilogoChange, onAcquistiChange, produttore = "", quantita, capiOrdine, vociColori = [] }, ref,
 ) {
   const [noteProduzione, setNoteProduzione] = useState(scheda.noteProduzione || "");
   const [tolleranzaTaglio, setTolleranzaTaglio] = useState(scheda.tolleranzaTaglio || "");
@@ -145,8 +151,22 @@ const TabProduzione = forwardRef<TabProduzioneHandle, Props>(function TabProduzi
     const m = materialiDisponibili.find((x) => x.id === materialeId);
     const nuovi = consumi.map((c, i) => i !== idx ? c : {
       ...c, materialeId, nomeM: m?.nome || "", unita: m?.unitaMisura === "pz" ? "pz" : "m",
-      costoUnitario: calcolaCostoUnitarioConsumo(m),
+      costoUnitario: calcolaCostoUnitarioConsumo(m), colore: null, codiceColore: null,
     });
+    setConsumi(nuovi);
+    salva({ consumi: nuovi });
+  };
+
+  // Colore del consumo: per i capi a più colori lo stesso tessuto va in più righe, una per colore.
+  const coloriMateriale = (m: MaterialeDisp | undefined) =>
+    m ? coloriTessuto(leggiCodici(m.colori), dizionarioFornitore(vociColori, m.fornitore), leggiNomiTessuto(m.coloriNomi)) : [];
+
+  const cambiaColore = (idx: number, codice: string) => {
+    const mat = materialiDisponibili.find((m) => m.id === consumi[idx]?.materialeId);
+    const scelto = coloriMateriale(mat).find((c) => c.codice === codice);
+    const nuovi = consumi.map((c, i) => i !== idx ? c
+      : scelto ? { ...c, colore: nomeScheda(scelto) || null, codiceColore: scelto.codice }
+      : { ...c, colore: null, codiceColore: null });
     setConsumi(nuovi);
     salva({ consumi: nuovi });
   };
@@ -222,7 +242,7 @@ const TabProduzione = forwardRef<TabProduzioneHandle, Props>(function TabProduzi
   const acquistiNominati = consumi.flatMap((c) => {
     const mat = materialiDisponibili.find((m) => m.id === c.materialeId);
     const a = mat ? calcolaAcquistoMateriale(mat, c.consumoPerCapo, totalePezzi) : null;
-    return a && mat ? [{ ...a, nome: mat.nome }] : [];
+    return a && mat ? [{ ...a, nome: mat.nome + (c.colore ? ` · ${c.colore}` : "") }] : [];
   });
   const acquisti = acquistiNominati;
   const firmaAcquisti = acquistiNominati.map((a) => `${a.nome}:${a.daComprare}${a.unita}:${a.stima}`).join("|");
@@ -276,6 +296,8 @@ const TabProduzione = forwardRef<TabProduzioneHandle, Props>(function TabProduzi
                 const isKg = mat?.unitaMisura === "kg";
                 const kgPerM = mat ? calcolaKgPerMetroLineare(mat) : null;
                 const acquisto = mat ? calcolaAcquistoMateriale(mat, c.consumoPerCapo, totalePezzi) : null;
+                const colori = coloriMateriale(mat);
+                const fuoriCartella = !!c.codiceColore && !colori.some((x) => x.codice === c.codiceColore);
                 return (
                   <div key={i} className="border-t border-[#EFEBE2] py-1.5">
                     <div className={RIGA_COLS}>
@@ -299,6 +321,21 @@ const TabProduzione = forwardRef<TabProduzioneHandle, Props>(function TabProduzi
                         <Trash2 size={17} />
                       </button>
                     </div>
+                    {(colori.length > 0 || c.codiceColore) && (
+                      <label className="mt-1.5 flex items-center gap-2 text-xs text-[#5F6878]">
+                        Colore
+                        <select value={c.codiceColore ?? ""} onChange={(e) => cambiaColore(i, e.target.value)}
+                          aria-label={`Colore di ${c.nomeM || "materiale"}`} className={`${inputCls} !h-9 max-w-[320px] text-sm`}>
+                          <option value="">Colore base della scheda{scheda.coloreBase ? ` (${scheda.coloreBase})` : ""}</option>
+                          {colori.map((x) => (
+                            <option key={x.codice} value={x.codice}>
+                              {nomeScheda(x) || "Senza nome"} · col. {x.codice}{x.nome && x.nome !== nomeScheda(x) ? ` ${x.nome}` : ""}
+                            </option>
+                          ))}
+                          {fuoriCartella && <option value={c.codiceColore!}>{c.colore || "Colore"} · col. {c.codiceColore}</option>}
+                        </select>
+                      </label>
+                    )}
                     {isKg && c.consumoPerCapo > 0 && kgPerM === null && (
                       <div className="text-xs text-[#A8461F] mt-1">Inserisci peso e altezza nel materiale per il costo al metro</div>
                     )}

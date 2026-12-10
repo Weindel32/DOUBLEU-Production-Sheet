@@ -342,7 +342,8 @@ export default function SchedaDetail({ scheda, clientiDisponibili, loghiDisponib
             )}
 
             <TabProduzione ref={tabProduzioneRef} scheda={scheda} onSave={handleSave} materialiDisponibili={materialiDisponibili}
-              soloCosti={isCosto} quantita={quantita} capiOrdine={capiOrdine} onRiepilogoChange={setRiepilogo} onAcquistiChange={setAcquisti} produttore={meta.produttore} />
+              soloCosti={isCosto} quantita={quantita} capiOrdine={capiOrdine} onRiepilogoChange={setRiepilogo} onAcquistiChange={setAcquisti} produttore={meta.produttore}
+              vociColori={vociColori} />
 
             <section id="sez-campioni" className="scheda-section">
               <TabCampioni scheda={scheda} onSave={handleSave} onTotaleChange={(totale, numero) => setSviluppo({ totale, numero })} />

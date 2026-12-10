@@ -31,6 +31,12 @@ export interface ConsumoMateriale {
   consumoPerCapo: number;
   unita: string;
   costoUnitario?: number;
+  /**
+   * Colore di questo consumo (colore DOUBLEU) e suo codice del fornitore. Servono per i capi a più
+   * colori: stesso tessuto in più righe, una per colore. Vuoti = colore base della scheda.
+   */
+  colore?: string | null;
+  codiceColore?: string | null;
 }
 
 export interface Accessorio {
