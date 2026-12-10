@@ -219,3 +219,9 @@ button:focus-visible, a:focus-visible, [role="radio"]:focus-visible {
   main { width: 100% !important; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Barra del tocco preso (mobile): scorre finché la pagina nuova non arriva. */
+@keyframes tocco { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+
+/* iPhone: il tocco su link e pulsanti parte subito (niente attesa del doppio tocco per lo zoom) e senza il riquadro grigio. */
+a, button, summary, label, [role="button"] { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }

@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 
 // Ricorda, per sessione, quali blocchi di un elenco sono aperti, dove si era scrollato e con quali filtri:
 // aprendo una scheda e tornando indietro si ritrova l'elenco esattamente com'era.
@@ -77,14 +76,16 @@ export default function MemoriaElenco({ base }: { base: string }) {
   return <span ref={ref} hidden />;
 }
 
-/** Link "indietro" verso un elenco: torna all'ultima versione vista (filtri, ricerca), non a quella vuota. */
+/**
+ * Link "indietro" verso un elenco: torna all'ultima versione vista (filtri, ricerca), non a quella vuota.
+ * L'indirizzo ricordato diventa l'href dopo il montaggio, così Next lo precarica e il tocco risponde subito.
+ */
 export function LinkElenco({ base, className, children, ...resto }: { base: string; className?: string; children: React.ReactNode; "aria-label"?: string }) {
-  const router = useRouter();
-  const vai = (e: React.MouseEvent) => {
+  const [href, setHref] = useState(base);
+  useEffect(() => {
     const url = leggi(base)?.url;
-    if (!url || url === base || e.metaKey || e.ctrlKey) return;
-    e.preventDefault();
-    router.push(url);
-  };
-  return <Link href={base} onClick={vai} className={className} {...resto}>{children}</Link>;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage esiste solo nel browser
+    if (url && url !== base) setHref(url);
+  }, [base]);
+  return <Link href={href} className={className} {...resto}>{children}</Link>;
 }
