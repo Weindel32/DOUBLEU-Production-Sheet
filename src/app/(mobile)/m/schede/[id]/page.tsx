@@ -18,6 +18,7 @@ import { ordiniOrderApp, nomeReferenza } from "@/lib/orderApp";
 import { capiScheda, ETICHETTA_PARTE, partiReferenza, statoReferenza } from "@/lib/referenze";
 import Miniatura from "@/components/ui/Miniatura";
 import ModificaCosti from "@/components/mobile/ModificaCosti";
+import ModificaScheda from "@/components/mobile/ModificaScheda";
 import { elencoAttivitaSicuro } from "@/lib/attivitaServer";
 import { RiquadroAttivita } from "@/components/attivita/Attivita";
 
@@ -52,7 +53,7 @@ const SoloInterno = () => (
   <span className="flex items-center gap-1 text-[12px] text-[#A8461F] bg-[#FBEDE5] px-2 py-1 rounded-lg"><Lock size={12} /> Solo interno</span>
 );
 
-/** Consultazione della scheda dal telefono; si modificano solo consumi e prezzi del fasonista. Materiali e costo referenza sono interni, come nel PDF interno. */
+/** Scheda dal telefono: si modificano articolo, quantità, misure, fornitori e note, oltre a consumi e prezzi del fasonista. Materiali e costo referenza sono interni, come nel PDF interno. */
 export default async function MobileSchedaDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const scheda = await prisma.scheda.findUnique({ where: { id }, include: { cliente: true } });
@@ -130,6 +131,14 @@ export default async function MobileSchedaDetailPage({ params }: { params: Promi
             <div className="px-2 py-3"><FasiLista id={scheda.id} fasi={leggiFasi(scheda.fasi)} /></div>
           </Blocco>
         )}
+
+        <ModificaScheda key={`dati-${scheda.updatedAt.toISOString()}`} schedaId={scheda.id} quantita={quantita} misure={tabellaMisure}
+          dati={{
+            nomeArticolo: scheda.nomeArticolo, collezione: scheda.collezione, categoria: scheda.categoria, genere: scheda.genere,
+            vestibilita: scheda.vestibilita, collo: scheda.collo, maniche: scheda.maniche,
+            modellista: scheda.modellista, fornitoreTessuto: scheda.fornitoreTessuto, produttore: scheda.produttore,
+            noteSpecifiche: scheda.noteSpecifiche, noteProduzione: scheda.noteProduzione,
+          }} />
 
         <Blocco titolo="Articolo">
           <Righe righe={[
@@ -299,7 +308,7 @@ export default async function MobileSchedaDetailPage({ params }: { params: Promi
           </Blocco>
         )}
 
-        {/* Dal telefono si cambiano solo consumi e prezzi del fasonista: costo e acquisti si ricalcolano. */}
+        {/* Consumi e prezzi del fasonista: costo e acquisti si ricalcolano. */}
         <ModificaCosti key={scheda.updatedAt.toISOString()} schedaId={scheda.id} consumi={consumi}
           righe={righeMateriali.map((r) => ({ indice: r.indice, nome: r.mat.nome, unita: r.isPz ? "pz" : "m", unitario: r.unitario }))}
           fasonista={{
