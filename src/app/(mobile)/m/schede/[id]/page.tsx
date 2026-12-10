@@ -218,7 +218,7 @@ export default async function MobileSchedaDetailPage({ params }: { params: Promi
                 <div key={i} className="px-4 py-3">
                   <div className="flex items-baseline justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="text-[15px] font-medium">{mat.nome}{mat.unitaMisura === "kg" && <span className="text-[13px] text-[#5F6878]"> · al kg</span>}</div>
+                      <div className="text-[15px] font-medium">{mat.nome}{c.colore && <span> · {c.colore}{c.codiceColore && <span className="text-[13px] text-[#5F6878]"> col. {c.codiceColore}</span>}</span>}{mat.unitaMisura === "kg" && <span className="text-[13px] text-[#5F6878]"> · al kg</span>}</div>
                       {mat.fornitore && <div className="text-[13px] text-[#5F6878]">{mat.fornitore}</div>}
                     </div>
                     <span className="font-mono font-semibold text-[15px] flex-shrink-0">{formatEuro((c.consumoPerCapo || 0) * unitario)}</span>

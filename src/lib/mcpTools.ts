@@ -254,12 +254,13 @@ async function leggiScheda(args: Record<string, unknown>) {
   campo("Colore secondario personalizzazione", s.coloreSecondario);
   campo("Note specifiche", s.noteSpecifiche);
 
-  const consumi = json<{ materialeId: string; nomeM?: string; consumoPerCapo: number; unita?: string }[]>(s.consumoMateriale, []);
+  const consumi = json<{ materialeId: string; nomeM?: string; consumoPerCapo: number; unita?: string; colore?: string | null; codiceColore?: string | null }[]>(s.consumoMateriale, []);
   if (consumi.length) {
     r.push("\nCONSUMI PER CAPO");
     for (const c of consumi) {
       const m = materiali.find((x) => x.id === c.materialeId);
-      r.push(`- ${m?.nome ?? c.nomeM ?? "materiale eliminato"}${m?.fornitore ? ` (${m.fornitore})` : ""}: ${num(c.consumoPerCapo, 3)} ${c.unita ?? m?.unitaMisura ?? ""}`.trimEnd());
+      const colore = [c.colore, c.codiceColore && `cod. ${c.codiceColore}`].filter(Boolean).join(" ");
+      r.push(`- ${m?.nome ?? c.nomeM ?? "materiale eliminato"}${m?.fornitore ? ` (${m.fornitore})` : ""}${colore ? ` · ${colore}` : ""}: ${num(c.consumoPerCapo, 3)} ${c.unita ?? m?.unitaMisura ?? ""}`.trimEnd());
     }
   }
   const accessori = json<{ nome: string; quantita: number; prezzoUnitario: number }[]>(s.accessori, []);

@@ -187,7 +187,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     costi: interno && (consumi.length > 0 || accessori.length > 0 || scheda.costoLavorazione)
       ? {
           consumi: consumi.map((c) => ({
-            nome: c.nomeM,
+            nome: c.nomeM + (c.colore ? ` · ${c.colore}${c.codiceColore ? ` col. ${c.codiceColore}` : ""}` : ""),
             testo: `${num(c.consumoPerCapo)} ${c.unita}/capo${c.costoUnitario ? ` × ${euro(c.costoUnitario)} = ${euro(c.consumoPerCapo * c.costoUnitario)}/capo` : ""}`,
           })),
           accessori: accessori.map((a) => ({ nome: a.nome || "Accessorio", testo: `${num(a.quantita)} pz × ${euro(a.prezzoUnitario)} = ${euro(a.quantita * a.prezzoUnitario)}/capo` })),

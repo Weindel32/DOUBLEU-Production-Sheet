@@ -21,7 +21,7 @@ const num1 = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 1
 
 export function vociCosto(
   input: {
-    consumi: { materialeId: string; consumoPerCapo: number }[];
+    consumi: { materialeId: string; consumoPerCapo: number; colore?: string | null }[];
     accessori: { nome: string; quantita: number; prezzoUnitario: number }[];
     taglio: number | null;
     cucitura: number | null;
@@ -39,7 +39,7 @@ export function vociCosto(
     const quantita = !a ? null
       : a.unita === "kg" ? `${num1(a.netto)} kg · ${num1(a.metri!)} m`
       : `${num1(a.netto)} ${a.unita}`;
-    return [{ fase: "Tessuto", nome: mat.nome, dettaglio: mat.fornitore || null, perCapo: (c.consumoPerCapo || 0) * unitario, quantita, manca: unitario <= 0 }];
+    return [{ fase: "Tessuto", nome: mat.nome + (c.colore ? ` · ${c.colore}` : ""), dettaglio: mat.fornitore || null, perCapo: (c.consumoPerCapo || 0) * unitario, quantita, manca: unitario <= 0 }];
   });
   const accessori: VoceCosto[] = input.accessori.length === 0 ? [] : [{
     fase: "Accessori", nome: "Accessori",
