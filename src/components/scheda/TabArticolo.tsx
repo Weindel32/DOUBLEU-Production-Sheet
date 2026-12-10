@@ -2,7 +2,7 @@
 
 import { useState, useRef, forwardRef, useImperativeHandle } from "react";
 import { useRouter } from "next/navigation";
-import { Upload, X, Loader2, Camera } from "lucide-react";
+import { Upload, X, Loader2, Camera, Plus } from "lucide-react";
 import { CATEGORIE, parseGrammaturaCommerciale } from "@/lib/utils";
 import { Field, ChipGroup, Segmented, SectionCard, inputCls, textareaCls } from "@/components/ui/Form";
 import CampoModello, { trovaModello, type ModelloBreve } from "@/components/modelli/CampoModello";
@@ -10,7 +10,7 @@ import { fasciaDaGenere } from "@/lib/utils";
 import { preparaImmagine } from "@/lib/immagini";
 import type { SchedaCompleta } from "@/types";
 import SceltaColoreTessuto from "@/components/scheda/SceltaColoreTessuto";
-import { coloriTessuto, dizionarioFornitore, leggiCodici, leggiNomiTessuto, type VoceColore } from "@/lib/colori";
+import { coloriTessuto, dizionarioFornitore, leggiCodici, leggiNomiTessuto, coloriSecondariLista, coloriSecondariCampi, etichettaSecondario, type ColoreScheda, type VoceColore } from "@/lib/colori";
 import type { ClienteOrderApp, OrdineBreve } from "@/lib/orderApp";
 import { etichettaOrdine } from "@/lib/utils";
 
@@ -26,7 +26,7 @@ interface Props {
   /** Ordini dell'Order App: una scheda di produzione è una referenza di uno di questi. */
   ordiniOrderApp?: OrdineBreve[];
   /** Nome, codice e categoria vivono anche nell'intestazione della scheda. */
-  onMetaChange?: (meta: { nomeArticolo?: string; codice?: string; categoria?: string; codiceModello?: string; produttore?: string }) => void;
+  onMetaChange?: (meta: { nomeArticolo?: string; codice?: string; categoria?: string; codiceModello?: string; produttore?: string; colori?: ColoriMeta }) => void;
   /** Archivio modelli, per suggerire il codice e proporre di aggiungere quelli nuovi. */
   modelli?: ModelloBreve[];
 }
@@ -60,6 +60,9 @@ export interface TabArticoloHandle {
 
 const CATEGORIE_SENZA_COLLO_MANICHE = ["Pantaloncino", "Gonnellino", "Sweatpants"];
 const CATEGORIE_COSTINA = ["Hoodie", "Zip Hoodie", "Sweatshirt", "Sweatpants"];
+
+/** Colori e tessuto principale come sono ora a schermo: i Materiali chiedono il consumo per colore. */
+export interface ColoriMeta { tessutoPrincipale: string; coloreBase: string; coloreBaseCodice: string; coloriSecondari: string; coloriSecondariCodice: string }
 
 const TabArticolo = forwardRef<TabArticoloHandle, Props>(function TabArticolo({ scheda, onSave, clienti, materiali, onMetaChange, modelli: modelliIniziali = [], vociColori = [], clientiOrderApp = [], ordiniOrderApp = [] }, ref) {
   const router = useRouter();
@@ -276,10 +279,13 @@ const TabArticolo = forwardRef<TabArticoloHandle, Props>(function TabArticolo({ 
     const altezza = mat?.larghezza ?? "";
     // Cambiando tessuto, un codice colore che il nuovo tessuto non ha non vale più: resta il nome, con l'avviso.
     const codiciNuovi = leggiCodici(mat?.colori);
+    const secondari = coloriSecondariCampi(coloriSecondariLista(values.coloriSecondari, values.coloriSecondariCodice)
+      .map((c) => ({ ...c, codice: c.codice && codiciNuovi.includes(c.codice) ? c.codice : null })));
     const codici = {
       coloreBaseCodice: codiciNuovi.includes(values.coloreBaseCodice) ? values.coloreBaseCodice : "",
-      coloriSecondariCodice: codiciNuovi.includes(values.coloriSecondariCodice) ? values.coloriSecondariCodice : "",
+      coloriSecondariCodice: secondari.coloriSecondariCodice ?? "",
     };
+    onMetaChange?.({ colori: { tessutoPrincipale: nome, coloreBase: values.coloreBase, coloreBaseCodice: codici.coloreBaseCodice, coloriSecondari: values.coloriSecondari, coloriSecondariCodice: codici.coloriSecondariCodice } });
     setValues((v) => ({
       ...v,
       tessutoPrincipale: nome,
@@ -298,10 +304,28 @@ const TabArticolo = forwardRef<TabArticoloHandle, Props>(function TabArticolo({ 
 
   const tessutoPrincipale = materiali.find((m) => m.nome === values.tessutoPrincipale);
   const coloriPrincipale = coloriTessuto(leggiCodici(tessutoPrincipale?.colori), dizionarioFornitore(vociColori, tessutoPrincipale?.fornitore), leggiNomiTessuto(tessutoPrincipale?.coloriNomi));
-  const scegliColore = (campo: "coloreBase" | "coloriSecondari") => (nome: string, codice: string | null) => {
-    const campoCodice = campo === "coloreBase" ? "coloreBaseCodice" : "coloriSecondariCodice";
-    setValues((v) => ({ ...v, [campo]: nome, [campoCodice]: codice ?? "" }));
-    onSave({ [campo]: nome || null, [campoCodice]: codice });
+  // I colori vanno anche ai Materiali: lì si chiede il consumo di ogni colore della scheda.
+  const coloriMeta = (patch: Partial<ColoriMeta>): ColoriMeta => ({
+    tessutoPrincipale: values.tessutoPrincipale, coloreBase: values.coloreBase, coloreBaseCodice: values.coloreBaseCodice,
+    coloriSecondari: values.coloriSecondari, coloriSecondariCodice: values.coloriSecondariCodice, ...patch,
+  });
+  const scegliColoreBase = (nome: string, codice: string | null) => {
+    setValues((v) => ({ ...v, coloreBase: nome, coloreBaseCodice: codice ?? "" }));
+    onSave({ coloreBase: nome || null, coloreBaseCodice: codice });
+    onMetaChange?.({ colori: coloriMeta({ coloreBase: nome, coloreBaseCodice: codice ?? "" }) });
+  };
+  // Colori secondari: una lista (secondario, terziario…). Una voce vuota resta solo a schermo finché non si sceglie.
+  const [secondari, setSecondari] = useState<ColoreScheda[]>(() => coloriSecondariLista(scheda.coloriSecondari, scheda.coloriSecondariCodice));
+  const salvaSecondari = (lista: ColoreScheda[]) => {
+    setSecondari(lista);
+    const campi = coloriSecondariCampi(lista);
+    setValues((v) => ({ ...v, coloriSecondari: campi.coloriSecondari ?? "", coloriSecondariCodice: campi.coloriSecondariCodice ?? "" }));
+    onSave(campi);
+    onMetaChange?.({ colori: coloriMeta({ coloriSecondari: campi.coloriSecondari ?? "", coloriSecondariCodice: campi.coloriSecondariCodice ?? "" }) });
+  };
+  const scegliSecondario = (i: number) => (nome: string, codice: string | null) => {
+    if (!nome) return salvaSecondari(secondari.filter((_, j) => j !== i));
+    salvaSecondari(secondari.map((c, j) => (j === i ? { nome, codice } : c)));
   };
 
   const handleTessutoSecondarioChange = (nome: string) => {
@@ -454,13 +478,21 @@ const TabArticolo = forwardRef<TabArticoloHandle, Props>(function TabArticolo({ 
             <Field label="Colore base" group>
               <SceltaColoreTessuto value={values.coloreBase} codice={values.coloreBaseCodice} colori={coloriPrincipale}
                 tessuto={values.tessutoPrincipale} fornitore={tessutoPrincipale?.fornitore ?? null}
-                onChange={scegliColore("coloreBase")} placeholder="es. Blu royal" />
+                onChange={scegliColoreBase} placeholder="es. Blu royal" />
             </Field>
-            <Field label="Colori secondari" group>
-              <SceltaColoreTessuto value={values.coloriSecondari} codice={values.coloriSecondariCodice} colori={coloriPrincipale}
-                tessuto={values.tessutoPrincipale} fornitore={tessutoPrincipale?.fornitore ?? null}
-                onChange={scegliColore("coloriSecondari")} placeholder="es. Blu navy" />
-            </Field>
+            {secondari.map((c, i) => (
+              <Field key={`${i}-${secondari.length}`} label={etichettaSecondario(i)} group>
+                <SceltaColoreTessuto value={c.nome} codice={c.codice ?? ""} colori={coloriPrincipale}
+                  tessuto={values.tessutoPrincipale} fornitore={tessutoPrincipale?.fornitore ?? null}
+                  onChange={scegliSecondario(i)} placeholder="es. Blu navy" />
+              </Field>
+            ))}
+            {secondari.every((c) => c.nome) && (
+              <button type="button" onClick={() => setSecondari((l) => [...l, { nome: "", codice: null }])}
+                className="justify-self-start h-11 px-2 flex items-center gap-1.5 text-sm font-semibold text-[#1F3A68]">
+                <Plus size={16} /> {`Aggiungi ${etichettaSecondario(secondari.length).toLowerCase()}`}
+              </button>
+            )}
           </div>
 
           {mostraColloManiche && (

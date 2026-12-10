@@ -11,6 +11,7 @@ import { prezzoListino } from "@/lib/materiali";
 import { FASI_PRODUZIONE, avanzamento, leggiFasi, statoFase } from "@/lib/fasi";
 import { TIPI_COSTO_DB, MARGINE_MINIMO } from "@/lib/utils";
 import { elencoAttivita } from "@/lib/attivitaServer";
+import { coloriSecondariLista } from "@/lib/colori";
 import { etichettaStato, giorniAllaScadenza, nelFiltro, oggiIso, type AttivitaVista } from "@/lib/attivita";
 
 export class ErroreUtente extends Error {}
@@ -249,7 +250,7 @@ async function leggiScheda(args: Record<string, unknown>) {
   campo("Tessuto principale", [s.tessutoPrincipale, s.pesoTessuto, s.altezzaTessuto].filter(Boolean).join(" · "));
   campo("Tessuto secondario", [s.tessutoSecondario, s.pesoTessutoSecondario].filter(Boolean).join(" · "));
   campo("Colore base", [s.coloreBase, s.coloreBaseCodice && `cod. ${s.coloreBaseCodice}`].filter(Boolean).join(" "));
-  campo("Colori secondari", [s.coloriSecondari, s.coloriSecondariCodice && `cod. ${s.coloriSecondariCodice}`].filter(Boolean).join(" "));
+  campo("Colori secondari", coloriSecondariLista(s.coloriSecondari, s.coloriSecondariCodice).map((c) => [c.nome, c.codice && `cod. ${c.codice}`].filter(Boolean).join(" ")).join(" · "));
   campo("Colore principale personalizzazione", s.colorePrincipale);
   campo("Colore secondario personalizzazione", s.coloreSecondario);
   campo("Note specifiche", s.noteSpecifiche);

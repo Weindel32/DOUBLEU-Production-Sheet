@@ -7,7 +7,7 @@ import { formatData, calcolaTotaleQuantita, TAGLIE_ADULTO, TAGLIE_KIDS, CATEGORI
 import type { ConsumoMateriale } from "@/types";
 import { totaliReferenza, vociCosto } from "@/lib/costoReferenza";
 import Testata from "@/components/mobile/Testata";
-import { etichettaColore } from "@/lib/colori";
+import { coloriSecondariLista, etichettaColore } from "@/lib/colori";
 import { riferimentoColori } from "@/lib/coloriServer";
 import Link from "next/link";
 import { Lock, ShoppingCart } from "lucide-react";
@@ -151,7 +151,7 @@ export default async function MobileSchedaDetailPage({ params }: { params: Promi
             { label: "Tessuto", value: scheda.tessutoPrincipale },
             { label: "Peso", value: scheda.pesoTessuto },
             { label: "Colore base", value: etichettaColore(scheda.coloreBase, scheda.coloreBaseCodice, rif.fornitore, rif.nomeFornitore(scheda.coloreBaseCodice)) },
-            { label: "Colori secondari", value: etichettaColore(scheda.coloriSecondari, scheda.coloriSecondariCodice, rif.fornitore, rif.nomeFornitore(scheda.coloriSecondariCodice)) },
+            { label: "Colori secondari", value: coloriSecondariLista(scheda.coloriSecondari, scheda.coloriSecondariCodice).map((c) => etichettaColore(c.nome, c.codice, rif.fornitore, rif.nomeFornitore(c.codice))).join(" · ") || null },
             { label: "Collo", value: scheda.collo },
             { label: "Maniche", value: scheda.maniche },
           ]} />
