@@ -4,6 +4,7 @@ import { ArrowLeft, AlertTriangle } from "lucide-react";
 import { etichetteOrdine } from "@/lib/etichetteServer";
 import { ordinaTaglie } from "@/lib/etichette";
 import { statoOrdine } from "@/lib/utils";
+import PulsantePdf from "@/components/ui/PulsantePdf";
 
 /** Etichette di composizione da stampare in casa: per composizione, divise per taglia, su tutto l'ordine. */
 export default async function EtichetteOrdinePage({ params }: { params: Promise<{ id: string }> }) {
@@ -41,6 +42,10 @@ export default async function EtichetteOrdinePage({ params }: { params: Promise<
           {chip("Consuntivo", `${base}/consuntivo`, false)}
           {chip("Etichette", `${base}/etichette`, true)}
         </div>
+        {gruppi.length > 0 && (
+          <PulsantePdf url={`/api/etichette/${encodeURIComponent(ordineId)}`} nomeFile={`Etichette ${ordineId}.pdf`}
+            etichetta="PDF etichette" className="w-full sm:w-auto" />
+        )}
       </div>
 
       <p className="text-sm text-[#5F6878]">
