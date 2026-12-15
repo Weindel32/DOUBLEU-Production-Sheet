@@ -104,7 +104,7 @@ export interface OrdineOrderApp {
   clienteId: string | null;
   cliente: string;
   data: string | null; // gg/mm/aaaa, come nell'Order App
-  stato: string | null; // PREVENTIVO, CONFERMATO, IN PRODUZIONE, CONSEGNATO, ANNULLATO
+  stato: string | null; // PREVENTIVO, CONFERMATO, IN PRODUZIONE, CONSEGNA PARZIALE, CONSEGNATO, ANNULLATO
   perso: boolean;
   /** Consegna prevista (gg/mm/aaaa) e giorni di preavviso impostati nell'Order App. */
   consegna: string | null;

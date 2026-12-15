@@ -60,6 +60,7 @@ export default async function ConsuntivoOrdinePage({ params }: { params: Promise
         <div className="flex items-center gap-2">
           {chip("Acquisti", base, false)}
           {chip("Consuntivo", `${base}/consuntivo`, true)}
+          {chip("Etichette", `${base}/etichette`, false)}
         </div>
       </div>
 

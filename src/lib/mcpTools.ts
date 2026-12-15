@@ -23,7 +23,7 @@ export const TOOLS = [
   {
     name: "panoramica",
     title: "Panoramica produzione",
-    description: "Ordini in lavorazione (confermati o in produzione) con consegna, urgenza e avanzamento delle fasi; attività aperte (per oggi, prossime, senza data); cose da fare in ordine di urgenza; ordini con margine previsto sotto il minimo; preventivi; tessuto da comprare per fornitore.",
+    description: "Ordini in lavorazione (confermati, in produzione o consegnati in parte) con consegna, urgenza e avanzamento delle fasi; attività aperte (per oggi, prossime, senza data); cose da fare in ordine di urgenza; ordini con margine previsto sotto il minimo; preventivi; tessuto da comprare per fornitore.",
     inputSchema: { type: "object", properties: {} },
     annotations: SOLA_LETTURA,
   },

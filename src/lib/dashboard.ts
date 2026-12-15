@@ -1,5 +1,5 @@
 // Dashboard operativa: cosa c'è da fare adesso e cosa sta per scadere, ordine per ordine.
-// Ordini "in lavorazione" = confermati o in produzione nell'Order App; i preventivi stanno a parte
+// Ordini "in lavorazione" = confermati, in produzione o consegnati in parte nell'Order App; i preventivi stanno a parte
 // e non entrano né nei conteggi né nel tessuto da comprare.
 
 import { prisma } from "@/lib/prisma";
@@ -15,7 +15,8 @@ import { pianoProduzione } from "@/lib/produzione";
 import { statiFornitore } from "@/lib/ordineFornitore";
 import { GIORNI_SOLLECITO, avanzamento, leggiFasi, riepilogoFasi, tempoOrdine } from "@/lib/fasi";
 
-const STATI_ATTIVI = ["CONFERMATO", "IN PRODUZIONE"];
+// Consegna parziale: una parte dei capi è ancora da fare, l'ordine resta in lavorazione.
+const STATI_ATTIVI = ["CONFERMATO", "IN PRODUZIONE", "CONSEGNA PARZIALE"];
 /** Preavviso quando l'ordine non ne indica uno. */
 const PREAVVISO_DEFAULT = 7;
 
