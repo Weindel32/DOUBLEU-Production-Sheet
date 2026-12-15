@@ -65,3 +65,5 @@ export async function etichetteOrdine(ordineId: string) {
     problemi: [...senzaScheda, ...problemi],
   };
 }
+
+export type EtichetteOrdine = Awaited<ReturnType<typeof etichetteOrdine>>;
