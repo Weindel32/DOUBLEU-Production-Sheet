@@ -117,6 +117,7 @@ export interface SchedaCompleta {
   costoTaglio?: number | null;
   costoCucitura?: number | null;
   costoStampa?: number | null;
+  costoAcquisto?: number | null;
   costoRicamo?: number | null;
   prezzoVendita?: number | null;
   noteRapide?: string | null;

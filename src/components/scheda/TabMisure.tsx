@@ -9,6 +9,8 @@ interface Props {
   onSave: (data: Partial<SchedaCompleta>) => Promise<void>;
   /** Per il riepilogo della pagina (totale ordine) mentre si scrivono le quantità. */
   onQuantitaChange?: (q: QuantitaTaglia) => void;
+  /** Scheda stampa (capo comprato): solo taglie e quantità, niente misure né elastico. */
+  soloQuantita?: boolean;
 }
 
 export interface TabMisureHandle {
@@ -66,7 +68,7 @@ const COLONNE_ELASTICO = [
   { key: "altezzaElastico", label: "Altezza (cm)" },
 ];
 
-const TabMisure = forwardRef<TabMisureHandle, Props>(function TabMisure({ scheda, onSave, onQuantitaChange }, ref) {
+const TabMisure = forwardRef<TabMisureHandle, Props>(function TabMisure({ scheda, onSave, onQuantitaChange, soloQuantita }, ref) {
   const isElastico = CATEGORIE_ELASTICO.includes(scheda.categoria || "");
   const colonne = isElastico ? COLONNE_ELASTICO : COLONNE_STANDARD;
 
@@ -208,7 +210,7 @@ const TabMisure = forwardRef<TabMisureHandle, Props>(function TabMisure({ scheda
       </div>
 
       {/* Specifiche Elastico Vita — solo per Pantaloncino / Gonnellino / Sweatpants */}
-      {isElastico && (
+      {isElastico && !soloQuantita && (
         <div className="card">
           <h3 className="section-title">
             Specifiche Elastico Vita
@@ -236,9 +238,9 @@ const TabMisure = forwardRef<TabMisureHandle, Props>(function TabMisure({ scheda
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-5">
+      <div className={soloQuantita ? "grid gap-5" : "grid grid-cols-2 gap-5"}>
         {/* Tabella misure */}
-        <div className="card p-0 overflow-hidden">
+        {!soloQuantita && <div className="card p-0 overflow-hidden">
           <div className="px-4 py-3 border-b border-[#E4E0D6]">
             <h3 className="section-title">
               {isElastico ? "Tabella elastico per taglia" : "Tabella misure (cm)"}
@@ -279,7 +281,7 @@ const TabMisure = forwardRef<TabMisureHandle, Props>(function TabMisure({ scheda
             </table>
           </div>
           <div className="px-4 py-2 text-xs text-[#5F6878] italic">Clicca sui valori per modificarli</div>
-        </div>
+        </div>}
 
         {/* Quantità per taglia */}
         <div className="card p-0 overflow-hidden">

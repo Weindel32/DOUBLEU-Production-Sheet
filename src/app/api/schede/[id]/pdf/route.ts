@@ -107,7 +107,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
 
   const costoMateriali = consumi.reduce((t, c) => t + c.consumoPerCapo * (c.costoUnitario || 0), 0);
   const costoAccessori = accessori.reduce((t, a) => t + (a.quantita || 0) * (a.prezzoUnitario || 0), 0);
-  const costoTotale = costoMateriali + costoAccessori + (scheda.costoLavorazione || 0);
+  const costoTotale = costoMateriali + costoAccessori + (scheda.costoLavorazione || 0) + (scheda.costoAcquisto || 0);
   const totaleCampioni = totaleSviluppo(campioni);
 
   // Costo della referenza (solo PDF interno): stesse voci della scheda. Schede vecchie col solo
@@ -117,7 +117,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     ? vociCosto({
         consumi: consumiSalvati, accessori,
         taglio: scheda.costoTaglio, cucitura: dettaglioLav ? scheda.costoCucitura : scheda.costoLavorazione,
-        stampa: scheda.costoStampa, ricamo: scheda.costoRicamo,
+        stampa: scheda.costoStampa, ricamo: scheda.costoRicamo, acquisto: scheda.costoAcquisto,
       }, materialiConsumo, pezziReferenza)
     : [];
   const ref = totaliReferenza(voci, pezziReferenza);

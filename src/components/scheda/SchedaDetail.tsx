@@ -14,6 +14,7 @@ import TabPersonalizzazione, { type TabPersonalizzazioneHandle } from "./TabPers
 import TabMisure, { type TabMisureHandle } from "./TabMisure";
 import TabProduzione, { type TabProduzioneHandle, type AcquistoRiepilogo } from "./TabProduzione";
 import TabCampioni from "./TabCampioni";
+import CostiStampa, { type CostiStampaHandle } from "./CostiStampa";
 import { Segmented } from "@/components/ui/Form";
 import type { SchedaCompleta, QuantitaTaglia, Campione } from "@/types";
 import type { ModelloBreve } from "@/components/modelli/CampoModello";
@@ -23,6 +24,7 @@ import AvvisiReferenza from "./AvvisiReferenza";
 import { LinkElenco } from "@/components/ui/MemoriaElenco";
 import { FasiLista } from "./FasiProduzione";
 import { leggiFasi } from "@/lib/fasi";
+import { statoReferenza } from "@/lib/referenze";
 
 export interface SchedaCollegata {
   id: string;
@@ -66,7 +68,13 @@ const SEZIONI = [
 
 const STATI_OPZIONI = STATI_SCHEDA.map((s) => ({ value: s.value, label: s.label }));
 
-const RIEPILOGO_VUOTO: RiepilogoCosti = { materiali: 0, accessori: 0, lavorazioni: 0, totale: 0 };
+const RIEPILOGO_VUOTO: RiepilogoCosti = { materiali: 0, accessori: 0, lavorazioni: 0, acquisto: 0, totale: 0 };
+
+/** Scheda stampa di un capo comprato già fatto (LS24): solo taglie e i due costi. */
+const SEZIONI_STAMPA = [
+  { id: "sez-misure", label: "Taglie e quantità" },
+  { id: "sez-costi", label: "Costi" },
+];
 
 export default function SchedaDetail({ scheda, clientiDisponibili, loghiDisponibili, materialiDisponibili, origine, ordiniCollegati = [], modelli = [], vociColori = [], clientiOrderApp = [], ordiniOrderApp = [], referenzeOrdine = null, collegateAltrove = [], capiOrdine = null, attivita }: Props) {
   const router = useRouter();
@@ -105,8 +113,12 @@ export default function SchedaDetail({ scheda, clientiDisponibili, loghiDisponib
   const tabPersonalizzazioneRef = useRef<TabPersonalizzazioneHandle>(null);
   const tabMisureRef = useRef<TabMisureHandle>(null);
   const tabProduzioneRef = useRef<TabProduzioneHandle>(null);
+  const costiStampaRef = useRef<CostiStampaHandle>(null);
 
-  const sezioni = SEZIONI.filter((s) => !s.soloOrdine || !isCosto);
+  // Referenza dell'ordine acquistata già fatta (linea LS24): la scheda serve solo per la stampa.
+  const statoRef = !isCosto ? statoReferenza({ articoloOrderAppId: scheda.articoloOrderAppId ?? null, firmaOrderApp: scheda.firmaOrderApp ?? null, genere: scheda.genere ?? null }, referenzeOrdine) : null;
+  const soloStampa = statoRef?.tipo === "collegata" && statoRef.referenza.acquistato;
+  const sezioni = soloStampa ? SEZIONI_STAMPA : SEZIONI.filter((s) => !s.soloOrdine || !isCosto);
   // Senza taglie si usano i capi dell'ordine, come stima.
   const pezziPropri = isCosto ? 0 : calcolaTotaleQuantita(quantita);
   const pezziStimati = !isCosto && pezziPropri === 0 && !!capiOrdine;
@@ -174,6 +186,7 @@ export default function SchedaDetail({ scheda, clientiDisponibili, loghiDisponib
       tabPersonalizzazioneRef.current?.save(),
       tabMisureRef.current?.save(),
       tabProduzioneRef.current?.save(),
+      costiStampaRef.current?.save(),
     ]);
   }, []);
 
@@ -213,11 +226,16 @@ export default function SchedaDetail({ scheda, clientiDisponibili, loghiDisponib
     if (!(await copia("ordine"))) setCreandoOrdine(false);
   };
 
-  const quote = riepilogo.totale > 0 ? [
+  const quote = riepilogo.totale > 0 ? soloStampa ? [
+    { label: "Acquisto", v: riepilogo.acquisto, c: "#E8A27E" },
+    { label: "Stampa", v: riepilogo.lavorazioni, c: "#7F97BC" },
+    { label: "Altro", v: riepilogo.materiali + riepilogo.accessori, c: "#F3D3BF" },
+  ].filter((q) => q.label !== "Altro" || q.v > 0) : [
+    { label: "Acquisto", v: riepilogo.acquisto, c: "#C9A24A" },
     { label: "Materiali", v: riepilogo.materiali, c: "#E8A27E" },
     { label: "Accessori", v: riepilogo.accessori, c: "#F3D3BF" },
     { label: "Lavorazioni", v: riepilogo.lavorazioni, c: "#7F97BC" },
-  ] : [];
+  ].filter((q) => q.label !== "Acquisto" || q.v > 0) : [];
 
   return (
     <div className="flex flex-col h-screen">
@@ -327,6 +345,18 @@ export default function SchedaDetail({ scheda, clientiDisponibili, loghiDisponib
               </section>
             )}
 
+            {soloStampa ? (
+              <>
+                <p className="rounded-2xl border border-[#EADFC4] bg-[#F7F1E3] px-5 py-3 text-sm text-[#5C4613]">
+                  <strong>Scheda stampa</strong> · capo acquistato già fatto ({statoRef.referenza.linea ?? "LS24"}): bastano taglie, costo di acquisto e costo di stampa.
+                </p>
+                <section id="sez-misure" className="scheda-section space-y-4">
+                  <h2 className="font-display text-xl font-bold text-[#0E1B2C]">Taglie e quantità</h2>
+                  <TabMisure ref={tabMisureRef} scheda={schedaMisure} onSave={handleSave} onQuantitaChange={setQuantita} soloQuantita />
+                </section>
+                <CostiStampa ref={costiStampaRef} scheda={scheda} onSave={handleSave} materialiDisponibili={materialiDisponibili} onRiepilogoChange={setRiepilogo} />
+              </>
+            ) : (<>
             <section id="sez-articolo" className="scheda-section">
               <TabArticolo ref={tabArticoloRef} scheda={scheda} onSave={handleSave} clienti={clientiDisponibili}
                 materiali={materialiDisponibili} modelli={modelli} vociColori={vociColori} clientiOrderApp={clientiOrderApp} ordiniOrderApp={ordiniOrderApp} onMetaChange={({ colori: c, ...m }) => { if (c) setColori(c); setMeta((prev) => ({ ...prev, ...m })); }} />
@@ -353,6 +383,7 @@ export default function SchedaDetail({ scheda, clientiDisponibili, loghiDisponib
             <section id="sez-campioni" className="scheda-section">
               <TabCampioni scheda={scheda} onSave={handleSave} onTotaleChange={(totale, numero) => setSviluppo({ totale, numero })} />
             </section>
+            </>)}
           </div>
 
           {/* ── Riepilogo fisso ─────────────────────────── */}
@@ -412,7 +443,7 @@ export default function SchedaDetail({ scheda, clientiDisponibili, loghiDisponib
             </div>
 
             {/* Sviluppo: separato e fuori dal costo per capo */}
-            <button type="button" onClick={() => vaiA("sez-campioni")}
+            {!soloStampa && <button type="button" onClick={() => vaiA("sez-campioni")}
               className="text-left bg-white border border-[#E4E0D6] rounded-2xl p-4 flex flex-col gap-1.5 hover:border-[#1F3A68]/40">
               <span className="flex items-center justify-between">
                 <span className="text-[11px] font-semibold tracking-wider uppercase text-[#5F6878]">Sviluppo campioni</span>
@@ -422,7 +453,7 @@ export default function SchedaDetail({ scheda, clientiDisponibili, loghiDisponib
               <span className="text-xs text-[#5F6878]">
                 {sviluppo.numero === 0 ? "Nessun campione registrato" : `${sviluppo.numero} ${sviluppo.numero === 1 ? "campione" : "campioni"}`}
               </span>
-            </button>
+            </button>}
 
             {isCosto && (
               <div className="bg-white border border-[#E4E0D6] rounded-2xl p-4 flex flex-col gap-3">

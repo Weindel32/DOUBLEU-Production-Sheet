@@ -6,7 +6,7 @@ import { calcolaAcquistoMateriale, calcolaCostoUnitarioConsumo, type MaterialeCo
 /** Una voce del costo per capo: materiale, accessori o lavorazione. */
 export interface VoceCosto {
   /** Fase come nel consuntivo dell'ordine, così i due conti si leggono allo stesso modo. */
-  fase: "Tessuto" | "Accessori" | "Taglio" | "Confezione" | "Stampa" | "Ricamo";
+  fase: "Tessuto" | "Accessori" | "Capi acquistati" | "Taglio" | "Confezione" | "Stampa" | "Ricamo";
   nome: string;
   /** Fornitore del materiale, elenco accessori. Per la confezione il fasonista lo aggiunge chi mostra. */
   dettaglio: string | null;
@@ -27,6 +27,8 @@ export function vociCosto(
     cucitura: number | null;
     stampa: number | null;
     ricamo: number | null;
+    /** Capo comprato già fatto (scheda stampa LS24): niente taglio e confezione. */
+    acquisto?: number | null;
   },
   materiali: (MaterialeCostoInfo & { id: string; nome: string; fornitore?: string | null })[],
   pezzi: number,
@@ -48,10 +50,14 @@ export function vociCosto(
     quantita: null,
     manca: input.accessori.some((a) => !(a.prezzoUnitario > 0)),
   }];
-  // Taglio e confezione ci sono sempre: se mancano si deve vedere. Stampa e ricamo solo se usati.
+  const acquistato = (input.acquisto ?? 0) > 0;
+  const acquisto: VoceCosto[] = acquistato
+    ? [{ fase: "Capi acquistati", nome: "Capo acquistato", dettaglio: null, perCapo: input.acquisto!, quantita: null, manca: false }]
+    : [];
+  // Taglio e confezione ci sono sempre (non per un capo comprato): se mancano si deve vedere. Stampa e ricamo solo se usati.
   const lavorazioni = ([
-    ["Taglio", input.taglio, true],
-    ["Confezione", input.cucitura, true],
+    ["Taglio", input.taglio, !acquistato],
+    ["Confezione", input.cucitura, !acquistato],
     ["Stampa", input.stampa, false],
     ["Ricamo", input.ricamo, false],
   ] as const).flatMap(([fase, valore, sempre]): VoceCosto[] => {
@@ -59,7 +65,7 @@ export function vociCosto(
     if (!sempre && v <= 0) return [];
     return [{ fase, nome: fase, dettaglio: null, perCapo: v, quantita: null, manca: v <= 0 }];
   });
-  return [...materialiVoci, ...accessori, ...lavorazioni];
+  return [...acquisto, ...materialiVoci, ...accessori, ...lavorazioni];
 }
 
 export function totaliReferenza(voci: VoceCosto[], pezzi: number) {
