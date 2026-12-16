@@ -200,7 +200,14 @@ const TabProduzione = forwardRef<TabProduzioneHandle, Props>(function TabProduzi
     const col = coloriArt.find((x) => rigaDelColore(c, x));
     return col && !coloreDellaRiga(c, i) ? col : undefined;
   };
-  const coloriSenzaConsumo = principale ? coloriArt.filter((col) => !consumi.some((c) => rigaDelColore(c, col))) : [];
+  // Un colore secondario può essere di un altro materiale (es. strisce Bordeaux in piquet applicate sulla
+  // felpa Navy): se un'altra riga ha già quel colore, il tessuto principale in quel colore non serve.
+  const suAltroMateriale = (c: ConsumoMateriale, col: (typeof coloriArt)[number]) =>
+    !col.base && !!principale && c.materialeId !== principale.id &&
+    (c.colore ?? "").trim().toLowerCase() === col.nome.trim().toLowerCase();
+  const coloriSenzaConsumo = principale
+    ? coloriArt.filter((col) => !consumi.some((c) => rigaDelColore(c, col) || suAltroMateriale(c, col)))
+    : [];
   const [nuoviStr, setNuoviStr] = useState<Record<string, string>>({});
   const chiaveColore = (col: { nome: string; codice: string | null }) => `${col.codice ?? ""}|${col.nome}`;
   const aggiungiConsumoColore = (col: (typeof coloriArt)[number]) => {
