@@ -7,8 +7,11 @@ import type { StatoFornitore } from "@/lib/ordineFornitore";
 
 const dataBreve = (iso: string) => { const [, m, g] = iso.split("-"); return `${g}/${m}`; };
 
-/** Ordine al fornitore dei capi LS24: spunta "Ordinato" e poi "Arrivato", ognuna con la sua data. */
-export default function SpunteFornitore({ ordineId, stato, compatto = false }: { ordineId: string; stato: StatoFornitore; compatto?: boolean }) {
+/**
+ * Ordine al fornitore dei capi LS24: spunta "Ordinato" e poi "Arrivato", ognuna con la sua data.
+ * `riferimento`: negli ordini misti dice quali capi riguarda (gli altri si producono).
+ */
+export default function SpunteFornitore({ ordineId, stato, compatto = false, riferimento }: { ordineId: string; stato: StatoFornitore; compatto?: boolean; riferimento?: string | null }) {
   const router = useRouter();
   const [attuale, setAttuale] = useState(stato);
   const [salvando, setSalvando] = useState(false);
@@ -43,6 +46,7 @@ export default function SpunteFornitore({ ordineId, stato, compatto = false }: {
         <span>Ordine fornitore</span>
         <span className={attuale.arrivatoIl ? "text-[#1D6B4A]" : attuale.ordinatoIl ? "text-[#1F3A68]" : "text-[#A8461F]"}>{situazione}</span>
       </div>
+      {riferimento && <p className="text-[12px] text-[#8A6A1F] font-semibold -mt-1">Solo per {riferimento}</p>}
       <div className="flex gap-2">
         {voce("ordinato", "Ordinato", attuale.ordinatoIl)}
         {voce("arrivato", "Arrivato", attuale.arrivatoIl)}
