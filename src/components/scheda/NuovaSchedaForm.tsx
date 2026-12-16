@@ -5,10 +5,10 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Check, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import {
-  CATEGORIE, GENERI_BAMBINO, TIPI_SCHEDA, baseScheda, formatEuro, genereDaFascia, fasciaDaGenere, ordinaCategorie, etichettaOrdine, type TipoScheda,
+  CATEGORIE, TIPI_SCHEDA, baseScheda, formatEuro, genereDaFascia, fasciaDaGenere, ordinaCategorie, etichettaOrdine, type TipoScheda,
 } from "@/lib/utils";
 import type { OrdineOrderApp, ReferenzaOrderApp } from "@/lib/orderApp";
-import { ETICHETTA_PARTE, parteCoperta, partiReferenza, quotaReferenza, type Parte } from "@/lib/referenze";
+import { ETICHETTA_PARTE, datiForm, parteCoperta, partiReferenza, quotaReferenza, type Parte } from "@/lib/referenze";
 import { Field, ChipGroup, Segmented, inputCls } from "@/components/ui/Form";
 import CampoModello, { trovaModello, type ModelloBreve } from "@/components/modelli/CampoModello";
 import type { CostoModello } from "@/lib/costiModelli";
@@ -24,21 +24,6 @@ const VESTIBILITA = [
   { value: "Loose Fit", label: "Loose" }, { value: "Athletic Fit", label: "Athletic" },
 ];
 
-/** "Polo senza bottoni · Adulto" → nome "Polo senza bottoni", genere dal suffisso quando è Uomo/Donna. */
-function datiReferenza(r: ReferenzaOrderApp) {
-  const [nome, suffisso] = (r.descrizione ?? r.categoria ?? "").split(" · ");
-  return { nome: nome.trim(), genere: suffisso === "Uomo" || suffisso === "Donna" ? suffisso : undefined };
-}
-
-/** Nome, categoria e genere che una referenza dell'ordine porta nel form. */
-function datiForm(f: { nomeArticolo: string; categoria: string; genere: string }, r: ReferenzaOrderApp, parte: Parte, categorie: string[]) {
-  const { nome, genere } = datiReferenza(r);
-  return {
-    nomeArticolo: nome ? (parte === "bambino" ? `${nome} Bambino` : nome) : f.nomeArticolo,
-    categoria: r.categoria && categorie.includes(r.categoria) ? r.categoria : f.categoria,
-    genere: parte === "bambino" ? (genere === "Donna" ? "Bambina" : "Junior") : genere ?? (GENERI_BAMBINO.includes(f.genere) ? "Unisex" : f.genere),
-  };
-}
 
 export default function NuovaSchedaForm({ tipoIniziale, modelloIniziale, modelli, costiEsistenti = {}, ordini = [], ordineIniziale = "", articoliConScheda = [], stampa = false }: {
   tipoIniziale: TipoScheda;

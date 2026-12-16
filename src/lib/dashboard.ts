@@ -7,10 +7,10 @@ import { ordiniOrderApp, type OrdineOrderApp } from "@/lib/orderApp";
 import { capiAcquisto, riepilogoAcquisti } from "@/lib/approvvigionamento";
 import { schedaAcquisto, etichettatoreColori } from "@/lib/approvvigionamentoServer";
 import { salvaRicollegamenti, salvaFasiAcquistati } from "@/lib/clientiOrderApp";
-import { statoReferenza, capiScheda, taglieDiverse, chiaveParte, parteCoperta, partiReferenza } from "@/lib/referenze";
+import { statoReferenza, capiScheda, taglieDiverse, chiaveParte, parteCoperta, partiReferenza, quotaReferenza, datiForm } from "@/lib/referenze";
 import { nomeReferenza } from "@/lib/orderApp";
 import { riepilogoScheda } from "@/lib/costiScheda";
-import { MARGINE_MINIMO, TIPI_COSTO_DB } from "@/lib/utils";
+import { CATEGORIE, MARGINE_MINIMO, TIPI_COSTO_DB } from "@/lib/utils";
 import { pianoProduzione } from "@/lib/produzione";
 import { statiFornitore } from "@/lib/ordineFornitore";
 import { GIORNI_SOLLECITO, avanzamento, leggiFasi, riepilogoFasi, tempoOrdine } from "@/lib/fasi";
@@ -105,7 +105,18 @@ async function ordiniInLavorazione(salva = true) {
     const necessarie = prodotte.flatMap((r) => partiReferenza(r).map((p) => ({ r, p })));
     const scoperte = necessarie.filter(({ r, p }) => !parteCoperta(r, p, chiavi));
     // Parti di capi acquistati ancora senza scheda stampa (facoltativa: serve se la stampa la fai tu).
-    const stampaDaFare = acquistate.flatMap((r) => partiReferenza(r).map((p) => ({ r, p }))).filter(({ r, p }) => !parteCoperta(r, p, chiavi)).length;
+    const stampaMancanti = acquistate.flatMap((r) => partiReferenza(r).map((p) => ({ r, p }))).filter(({ r, p }) => !parteCoperta(r, p, chiavi));
+    const stampaDaFare = stampaMancanti.length;
+    // La prossima scheda stampa già pronta da creare (iPhone: un tocco), come la precompila il form da computer.
+    const prossima = stampaMancanti[0];
+    const stampa = prossima ? (() => {
+      const base = { nomeArticolo: "", categoria: "", genere: "Unisex" };
+      const taglie = quotaReferenza(prossima.r, prossima.p).taglie;
+      return {
+        ...base, ...datiForm(base, prossima.r, prossima.p, CATEGORIE),
+        articoloOrderAppId: prossima.r.id, ...(taglie ? { quantitaTaglia: taglie } : {}),
+      };
+    })() : null;
     const daCollegare = conStato.filter((x) => x.ref.tipo === "da-collegare");
     const orfane = conStato.filter((x) => x.ref.tipo === "non-piu-nell-ordine");
     // Bambino mancante accanto a un adulto già fatto: si crea dalla scheda adulto, che ha il pulsante.
@@ -191,6 +202,7 @@ async function ordiniInLavorazione(salva = true) {
       acquistati: { referenze: acquistate.length, capi: capiAcquistati, linee: [...new Set(acquistate.map((r) => r.linea ?? "LS24"))], articoli: articoliAcquistati(acquistate) },
       soloAcquistati,
       stampaDaFare,
+      stampa,
       schede: valide.length,
       fornitore,
     };

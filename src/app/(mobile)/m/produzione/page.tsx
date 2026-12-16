@@ -4,6 +4,7 @@ import { Hourglass, ChevronRight, CheckCircle2, ListTodo } from "lucide-react";
 import Testata from "@/components/mobile/Testata";
 import { datiHomeMobile } from "@/lib/dashboard";
 import SpunteFornitore from "@/components/ordine/SpunteFornitore";
+import CreaSchedaStampa from "@/components/mobile/CreaSchedaStampa";
 
 const consegna = (g: number | null) =>
   g === null ? "consegna da fissare" : g < 0 ? `scaduto da ${-g} gg` : g === 0 ? "consegna oggi" : g === 1 ? "consegna domani" : `consegna tra ${g} gg`;
@@ -76,6 +77,8 @@ export default async function ProduzioneMobile() {
                   </Link>
                   {o.fornitore && <div className="px-4 pb-3"><SpunteFornitore ordineId={o.id} stato={o.fornitore} compatto
                     riferimento={o.soloAcquistati ? null : `${o.acquistati.articoli.join(", ") || "i capi acquistati"} · ${o.acquistati.capi} capi ${o.acquistati.linee.join(", ")}`} /></div>}
+                  {/* Capi acquistati senza scheda stampa (facoltativa: serve se la stampa la fai tu). */}
+                  {o.stampa && <div className="px-4 pb-3"><CreaSchedaStampa ordineId={o.id} dati={o.stampa} quante={o.stampaDaFare} /></div>}
                 </li>
               ))}
             </ul>
