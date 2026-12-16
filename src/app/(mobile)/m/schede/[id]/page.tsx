@@ -85,8 +85,10 @@ export default async function MobileSchedaDetailPage({ params }: { params: Promi
   const voci = vociCosto({
     consumi, accessori,
     taglio: scheda.costoTaglio, cucitura: dettaglioLav ? scheda.costoCucitura : scheda.costoLavorazione,
-    stampa: scheda.costoStampa, ricamo: scheda.costoRicamo,
+    stampa: scheda.costoStampa, ricamo: scheda.costoRicamo, acquisto: scheda.costoAcquisto,
   }, materiali, capi);
+  // Capo comprato già fatto (LS24): si modificano solo costo di acquisto e stampa.
+  const soloStampa = ref.tipo === "collegata" && ref.referenza.acquistato;
   const tot = totaliReferenza(voci, capi);
   const righeMateriali = consumi.flatMap((c, indice) => {
     const mat = materiali.find((m) => m.id === c.materialeId);
@@ -310,6 +312,7 @@ export default async function MobileSchedaDetailPage({ params }: { params: Promi
 
         {/* Consumi e prezzi del fasonista: costo e acquisti si ricalcolano. */}
         <ModificaCosti key={scheda.updatedAt.toISOString()} schedaId={scheda.id} consumi={consumi}
+          soloStampa={soloStampa} acquisto={scheda.costoAcquisto}
           righe={righeMateriali.map((r) => ({ indice: r.indice, nome: r.mat.nome, unita: r.isPz ? "pz" : "m", unitario: r.unitario }))}
           fasonista={{
             taglio: scheda.costoTaglio, cucitura: dettaglioLav ? scheda.costoCucitura : scheda.costoLavorazione,
