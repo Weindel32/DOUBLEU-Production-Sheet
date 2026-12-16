@@ -51,11 +51,16 @@ export interface AzioneDaFare {
 const PESO_URGENZA: Record<Urgenza, number> = { scaduto: 0, preavviso: 1, ok: 2, "senza-data": 3 };
 const perUrgenza = (a: AzioneDaFare, b: AzioneDaFare) => PESO_URGENZA[a.urgenza] - PESO_URGENZA[b.urgenza];
 
-const capiAcquistatiTesto = (rr: { capi: number | null; linea: string | null }[]) => {
+const capiAcquistatiTesto = (rr: { capi: number | null; linea: string | null; descrizione: string | null; categoria: string | null }[]) => {
   const capi = rr.reduce((t, r) => t + (r.capi ?? 0), 0);
   const linee = [...new Set(rr.map((r) => r.linea ?? "LS24"))].join(", ");
-  return capi ? `${capi} capi ${linee}` : `i capi ${linee}`;
+  const nomi = articoliAcquistati(rr).join(", ");
+  return `${capi ? `${capi} capi ${linee}` : `i capi ${linee}`}${nomi ? ` (${nomi})` : ""}`;
 };
+
+/** Nomi dei capi comprati già fatti, senza ripetizioni: dicono a cosa si riferisce l'ordine al fornitore. */
+const articoliAcquistati = (rr: { descrizione: string | null; categoria: string | null }[]) =>
+  [...new Set(rr.map((r) => nomeReferenza(r)).filter(Boolean))];
 
 /**
  * Ordini in lavorazione con le loro schede: avanzamento, cose da fare, solleciti.
@@ -181,7 +186,7 @@ async function ordiniInLavorazione(salva = true) {
       esecutive: valide.filter(({ s }) => s.stato === "esecutiva").length,
       bozze,
       conTaglie, provvisorio, capi, orfane: orfane.length,
-      acquistati: { referenze: acquistate.length, capi: capiAcquistati, linee: [...new Set(acquistate.map((r) => r.linea ?? "LS24"))] },
+      acquistati: { referenze: acquistate.length, capi: capiAcquistati, linee: [...new Set(acquistate.map((r) => r.linea ?? "LS24"))], articoli: articoliAcquistati(acquistate) },
       soloAcquistati,
       schede: valide.length,
       fornitore,

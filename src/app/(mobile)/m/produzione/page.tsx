@@ -74,7 +74,8 @@ export default async function ProduzioneMobile() {
                     </span>
                     <ChevronRight size={18} className="text-[#C9C3B5] flex-shrink-0" />
                   </Link>
-                  {o.fornitore && <div className="px-4 pb-3"><SpunteFornitore ordineId={o.id} stato={o.fornitore} compatto /></div>}
+                  {o.fornitore && <div className="px-4 pb-3"><SpunteFornitore ordineId={o.id} stato={o.fornitore} compatto
+                    riferimento={o.soloAcquistati ? null : `${o.acquistati.articoli.join(", ") || "i capi acquistati"} · ${o.acquistati.capi} capi ${o.acquistati.linee.join(", ")}`} /></div>}
                 </li>
               ))}
             </ul>

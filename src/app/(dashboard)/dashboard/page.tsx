@@ -180,7 +180,8 @@ export default async function DashboardPage() {
                   </dl>
                   </>)}
 
-                  {o.fornitore && <SpunteFornitore ordineId={o.id} stato={o.fornitore} />}
+                  {o.fornitore && <SpunteFornitore ordineId={o.id} stato={o.fornitore}
+                    riferimento={o.soloAcquistati ? null : `${o.acquistati.articoli.join(", ") || "i capi acquistati"} · ${o.acquistati.capi} capi ${o.acquistati.linee.join(", ")}`} />}
 
                   <div className="flex gap-2 mt-auto">
                     {/* Ordine di soli capi acquistati senza schede: l'elenco sarebbe vuoto, si va a crearne una per la stampa. */}
