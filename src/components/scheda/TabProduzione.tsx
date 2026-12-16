@@ -152,31 +152,24 @@ const TabProduzione = forwardRef<TabProduzioneHandle, Props>(function TabProduzi
 
   const cambiaMateriale = (idx: number, materialeId: string) => {
     const m = materialiDisponibili.find((x) => x.id === materialeId);
+    // Il colore della scheda resta (la riga Bordeaux resta Bordeaux), col codice del nuovo materiale.
+    const col = consumi[idx] ? coloriArt[coloreDi(consumi[idx])] : undefined;
     const nuovi = consumi.map((c, i) => i !== idx ? c : {
       ...c, materialeId, nomeM: m?.nome || "", unita: m?.unitaMisura === "pz" ? "pz" : "m",
-      costoUnitario: calcolaCostoUnitarioConsumo(m), colore: null, codiceColore: null,
+      costoUnitario: calcolaCostoUnitarioConsumo(m), ...(col ? campiColore(m, col) : { colore: null, codiceColore: null }),
     });
     setConsumi(nuovi);
     salva({ consumi: nuovi });
   };
 
-  // Colore del consumo: per i capi a più colori lo stesso tessuto va in più righe, una per colore.
+  // Colore del consumo: per i capi a più colori ogni materiale va in più righe, una per colore.
   const coloriMateriale = (m: MaterialeDisp | undefined) =>
     m ? coloriTessuto(leggiCodici(m.colori), dizionarioFornitore(vociColori, m.fornitore), leggiNomiTessuto(m.coloriNomi)) : [];
 
-  const cambiaColore = (idx: number, codice: string) => {
-    const mat = materialiDisponibili.find((m) => m.id === consumi[idx]?.materialeId);
-    const scelto = coloriMateriale(mat).find((c) => c.codice === codice);
-    const nuovi = consumi.map((c, i) => i !== idx ? c
-      : scelto ? { ...c, colore: nomeScheda(scelto) || null, codiceColore: scelto.codice }
-      : { ...c, colore: null, codiceColore: null });
-    setConsumi(nuovi);
-    salva({ consumi: nuovi });
-  };
-
-  // ── Consumo per colore della scheda ──────────────────────
-  // I colori si scelgono nella scheda articolo: qui per il tessuto principale si chiede solo il consumo di
-  // ognuno. Il colore base è la riga del tessuto senza colore; gli altri sono righe col loro colore.
+  // ── Colori della scheda ──────────────────────────────────
+  // I colori si scelgono nella scheda articolo (base, secondario, terziario…). Qui ogni riga dice di quale
+  // colore è e di quale materiale: il secondario può essere la felpa, o le strisce in piquet applicate sopra.
+  // Una riga senza colore è del colore base.
   const art = coloriArticolo ?? {
     tessutoPrincipale: scheda.tessutoPrincipale || "", coloreBase: scheda.coloreBase || "", coloreBaseCodice: scheda.coloreBaseCodice || "",
     coloriSecondari: scheda.coloriSecondari || "", coloriSecondariCodice: scheda.coloriSecondariCodice || "",
@@ -186,44 +179,82 @@ const TabProduzione = forwardRef<TabProduzioneHandle, Props>(function TabProduzi
     ...(art.coloreBase ? [{ ruolo: "Base", nome: art.coloreBase, codice: art.coloreBaseCodice || null, base: true }] : []),
     ...coloriSecondariLista(art.coloriSecondari, art.coloriSecondariCodice).map((c, i) => ({ ruolo: ruoloSecondario(i), ...c, base: false })),
   ];
-  const rigaDelColore = (c: ConsumoMateriale, col: (typeof coloriArt)[number]) =>
-    !!principale && c.materialeId === principale.id && (
-      col.base && !c.colore && !c.codiceColore ||
-      (col.codice ? c.codiceColore === col.codice : !c.codiceColore && c.colore === col.nome));
-  // Ogni colore ha una sola riga, la prima che gli corrisponde: un'altra riga uguale (es. tessuto aggiunto
-  // di nuovo senza colore) è un doppione, da assegnare a un altro colore o da eliminare.
-  const coloreDellaRiga = (c: ConsumoMateriale, i = consumi.indexOf(c)) => {
-    const col = coloriArt.find((x) => rigaDelColore(c, x));
-    return col && consumi.findIndex((x) => rigaDelColore(x, col)) === i ? col : undefined;
+  type ColoreArt = (typeof coloriArt)[number];
+  const norm = (x: string | null | undefined) => (x ?? "").trim().toLowerCase();
+  /** Indice in coloriArt del colore della riga, -1 se è un colore che la scheda non ha. */
+  const coloreDi = (c: ConsumoMateriale) => {
+    if (!c.colore && !c.codiceColore) return coloriArt.findIndex((x) => x.base);
+    return coloriArt.findIndex((x) => (!!c.colore && norm(c.colore) === norm(x.nome))
+      || (!!x.codice && c.codiceColore === x.codice && c.materialeId === principale?.id));
   };
-  const doppioneDi = (c: ConsumoMateriale, i: number) => {
-    const col = coloriArt.find((x) => rigaDelColore(c, x));
-    return col && !coloreDellaRiga(c, i) ? col : undefined;
+  /** Colore e codice da scrivere sulla riga di un materiale per un colore della scheda. */
+  const campiColore = (m: MaterialeDisp | undefined, col: ColoreArt) => {
+    if (col.base) return { colore: null, codiceColore: null };
+    const palette = coloriMateriale(m);
+    const delPrincipale = !!m && m.id === principale?.id;
+    const trovato = (delPrincipale && col.codice ? palette.find((p) => p.codice === col.codice) : undefined)
+      ?? palette.find((p) => norm(nomeScheda(p)) === norm(col.nome));
+    return { colore: col.nome, codiceColore: trovato?.codice ?? (delPrincipale ? col.codice : null) };
   };
-  // Un colore secondario può essere di un altro materiale (es. strisce Bordeaux in piquet applicate sulla
-  // felpa Navy): se un'altra riga ha già quel colore, il tessuto principale in quel colore non serve.
-  const suAltroMateriale = (c: ConsumoMateriale, col: (typeof coloriArt)[number]) =>
-    !col.base && !!principale && c.materialeId !== principale.id &&
-    (c.colore ?? "").trim().toLowerCase() === col.nome.trim().toLowerCase();
-  const coloriSenzaConsumo = principale
-    ? coloriArt.filter((col) => !consumi.some((c) => rigaDelColore(c, col) || suAltroMateriale(c, col)))
-    : [];
+  // Stesso materiale nello stesso colore due volte: la seconda riga è un doppione.
+  const chiaveRiga = (c: ConsumoMateriale) => {
+    const ci = coloreDi(c);
+    return `${c.materialeId}|${ci >= 0 ? `s${ci}` : `p${c.codiceColore ?? norm(c.colore)}`}`;
+  };
+  const doppione = (c: ConsumoMateriale, i: number) => consumi.findIndex((x) => chiaveRiga(x) === chiaveRiga(c)) !== i;
+
+  // Valore della tendina colore: "s<n>" colore della scheda, "p<codice>" altro colore del tessuto.
+  const valoreColore = (c: ConsumoMateriale) => {
+    const ci = coloreDi(c);
+    if (ci >= 0) return `s${ci}`;
+    if (c.codiceColore) return `p${c.codiceColore}`;
+    return c.colore ? "n" : "";
+  };
+  const cambiaColore = (idx: number, valore: string) => {
+    const mat = materialiDisponibili.find((m) => m.id === consumi[idx]?.materialeId);
+    let campi: { colore: string | null; codiceColore: string | null } = { colore: null, codiceColore: null };
+    if (valore.startsWith("s")) {
+      const col = coloriArt[Number(valore.slice(1))];
+      if (col) campi = campiColore(mat, col);
+    } else if (valore.startsWith("p")) {
+      const scelto = coloriMateriale(mat).find((x) => x.codice === valore.slice(1));
+      if (scelto) campi = { colore: nomeScheda(scelto) || null, codiceColore: scelto.codice };
+    } else if (valore === "n") return;
+    const nuovi = consumi.map((c, i) => (i !== idx ? c : { ...c, ...campi }));
+    setConsumi(nuovi);
+    salva({ consumi: nuovi });
+  };
+
+  // Colori della scheda senza nessuna riga: si chiede il consumo, nel materiale scelto (di base il principale).
+  const coloriSenzaConsumo = principale ? coloriArt.filter((_, ci) => !consumi.some((c) => coloreDi(c) === ci)) : [];
   const [nuoviStr, setNuoviStr] = useState<Record<string, string>>({});
+  const [nuoviMat, setNuoviMat] = useState<Record<string, string>>({});
   const chiaveColore = (col: { nome: string; codice: string | null }) => `${col.codice ?? ""}|${col.nome}`;
-  const aggiungiConsumoColore = (col: (typeof coloriArt)[number]) => {
+  const materialeNuovo = (col: ColoreArt) =>
+    materialiDisponibili.find((m) => m.id === nuoviMat[chiaveColore(col)]) ?? principale;
+  const aggiungiConsumoColore = (col: ColoreArt) => {
     const k = chiaveColore(col), raw = nuoviStr[k] ?? "", n = parseNum(raw);
-    if (!principale || !(n && n > 0)) return;
+    const mat = materialeNuovo(col);
+    if (!mat || !(n && n > 0)) return;
     const riga: ConsumoMateriale = {
-      materialeId: principale.id, nomeM: principale.nome, consumoPerCapo: n, unita: principale.unitaMisura === "pz" ? "pz" : "m",
-      costoUnitario: calcolaCostoUnitarioConsumo(principale),
-      ...(col.base ? {} : { colore: col.nome, codiceColore: col.codice }),
+      materialeId: mat.id, nomeM: mat.nome, consumoPerCapo: n, unita: mat.unitaMisura === "pz" ? "pz" : "m",
+      costoUnitario: calcolaCostoUnitarioConsumo(mat),
+      ...(col.base ? {} : campiColore(mat, col)),
     };
     const nuovi = [...consumi, riga];
     setConsumi(nuovi);
     setConsumiStr((prev) => [...prev, raw]);
     setNuoviStr((prev) => { const resto = { ...prev }; delete resto[k]; return resto; });
+    setNuoviMat((prev) => { const resto = { ...prev }; delete resto[k]; return resto; });
     salva({ consumi: nuovi });
   };
+
+  // La sezione si legge come la distinta del capo: righe raggruppate per colore, nell'ordine della scheda.
+  const gruppi = [
+    ...coloriArt.map((col, ci) => ({ col: col as ColoreArt | null, righe: consumi.flatMap((c, i) => (coloreDi(c) === ci ? [i] : [])) })),
+    { col: null, righe: consumi.flatMap((c, i) => (coloreDi(c) < 0 ? [i] : [])) },
+  ];
+  const conGruppi = coloriArt.length > 1 || coloriSenzaConsumo.length > 0;
 
   const aggiornaConsumoStr = (idx: number, raw: string) => {
     setConsumiStr((prev) => prev.map((s, i) => i === idx ? raw : s));
@@ -296,7 +327,7 @@ const TabProduzione = forwardRef<TabProduzioneHandle, Props>(function TabProduzi
   const acquistiNominati = consumi.flatMap((c) => {
     const mat = materialiDisponibili.find((m) => m.id === c.materialeId);
     const a = mat ? calcolaAcquistoMateriale(mat, c.consumoPerCapo, totalePezzi) : null;
-    const colore = c.colore || (coloriArt.length > 1 ? coloreDellaRiga(c)?.nome : null);
+    const colore = c.colore || (coloriArt.length > 1 ? coloriArt[coloreDi(c)]?.nome : null);
     return a && mat ? [{ ...a, nome: mat.nome + (colore ? ` · ${colore}` : "") }] : [];
   });
   const acquisti = acquistiNominati;
@@ -323,6 +354,114 @@ const TabProduzione = forwardRef<TabProduzioneHandle, Props>(function TabProduzi
     <span className="font-mono text-[15px] font-semibold text-[#A8461F]">{formatEuro(n)} / capo</span>
   );
 
+  const rigaMateriale = (i: number) => {
+    const c = consumi[i];
+    const mat = materialiDisponibili.find((m) => m.id === c.materialeId);
+    const unitario = calcolaCostoUnitarioConsumo(mat);
+    const isPz = mat?.unitaMisura === "pz";
+    const isKg = mat?.unitaMisura === "kg";
+    const kgPerM = mat ? calcolaKgPerMetroLineare(mat) : null;
+    const acquisto = mat ? calcolaAcquistoMateriale(mat, c.consumoPerCapo, totalePezzi) : null;
+    // Nella tendina: prima i colori della scheda, poi gli altri colori del tessuto.
+    const palette = coloriMateriale(mat).filter((x) => !coloriArt.some((col) => norm(col.nome) === norm(nomeScheda(x))));
+    const valore = valoreColore(c);
+    const fuoriCartella = valore.startsWith("p") && !palette.some((x) => `p${x.codice}` === valore);
+    const conTendina = coloriArt.length > 1 || palette.length > 0 || valore === "n" || fuoriCartella;
+    return (
+      <div key={i} className="border-t border-[#EFEBE2] py-1.5">
+        <div className={RIGA_COLS}>
+          <select value={c.materialeId} onChange={(e) => cambiaMateriale(i, e.target.value)} aria-label="Materiale" className={inputCls}>
+            {materialiDisponibili.map((m) => <option key={m.id} value={m.id}>{m.nome}{m.unitaMisura === "kg" ? " · al kg" : ""}</option>)}
+          </select>
+          <span className="flex items-center gap-1 h-11 border border-[#D6D1C4] rounded-[10px] bg-white px-3 focus-within:border-[#1F3A68]">
+            <input
+              type="text" inputMode="decimal" aria-label={`Consumo per capo in ${isPz ? "pezzi" : "metri"}`}
+              value={consumiStr[i] ?? ""} onChange={(e) => aggiornaConsumoStr(i, e.target.value)} onBlur={() => salva()}
+              placeholder="0" className="w-full min-w-0 border-0 !shadow-none bg-transparent p-0 text-right font-mono text-[15px]"
+            />
+            <span className="text-[#5F6878] text-sm">{isPz ? "pz" : "m"}</span>
+          </span>
+          <span className="text-right font-mono text-sm text-[#4A5566]">
+            {unitario > 0 ? `${formatEuro(unitario)}/${isPz ? "pz" : "m"}` : <span className="text-[#A8461F]">manca</span>}
+          </span>
+          <span className="text-right font-mono text-[15px] font-semibold">{formatEuro((c.consumoPerCapo || 0) * unitario)}</span>
+          <button type="button" onClick={() => rimuoviConsumo(i)} aria-label={`Rimuovi ${c.nomeM || "materiale"}`}
+            className="w-11 h-11 rounded-[10px] text-[#5F6878] hover:text-red-700 hover:bg-red-50 flex items-center justify-center">
+            <Trash2 size={17} />
+          </button>
+        </div>
+        {conTendina && (
+          <label className="mt-1.5 flex items-center gap-2 text-xs text-[#5F6878]">
+            Colore
+            <select value={valore} onChange={(e) => cambiaColore(i, e.target.value)}
+              aria-label={`Colore di ${c.nomeM || "materiale"}`} className={`${inputCls} !h-9 max-w-[320px] text-sm`}>
+              {!coloriArt.some((x) => x.base) && <option value="">Senza colore</option>}
+              {coloriArt.map((col, ci) => <option key={`s${ci}`} value={`s${ci}`}>{col.nome} · {col.ruolo.toLowerCase()}</option>)}
+              {valore === "n" && <option value="n">{c.colore}</option>}
+              {(palette.length > 0 || fuoriCartella) && (
+                <optgroup label="Altri colori del tessuto">
+                  {palette.map((x) => (
+                    <option key={x.codice} value={`p${x.codice}`}>
+                      {nomeScheda(x) || "Senza nome"} · col. {x.codice}{x.nome && x.nome !== nomeScheda(x) ? ` ${x.nome}` : ""}
+                    </option>
+                  ))}
+                  {fuoriCartella && <option value={valore}>{c.colore || "Colore"} · col. {c.codiceColore}</option>}
+                </optgroup>
+              )}
+            </select>
+          </label>
+        )}
+        {doppione(c, i) && (
+          <div className="mt-1 text-xs text-[#A8461F]">
+            Riga doppia: {c.nomeM || "questo materiale"} in questo colore c&apos;è già. Cambia colore o elimina la riga.
+          </div>
+        )}
+        {isKg && c.consumoPerCapo > 0 && kgPerM === null && (
+          <div className="text-xs text-[#A8461F] mt-1">Inserisci peso e altezza nel materiale per il costo al metro</div>
+        )}
+        {acquisto && (
+          <div className="text-xs text-[#5F6878] mt-1">
+            {totalePezzi} capi{pezziStimati && " (stima dall'ordine)"}
+            {acquisto.unita === "kg" && ` · ${num1(acquisto.metri!)} m = ${num1(acquisto.netto)} kg`}
+            {acquisto.unita === "m" && ` · ${num1(acquisto.netto)} m`}
+            {acquisto.unita !== "pz" && ` · +${SCARTO_ACQUISTO * 100}%`}
+            {" → da comprare "}<strong className="text-[#0E1B2C]">{acquisto.daComprare} {acquisto.unita}</strong>
+            {" · stima "}{acquisto.stima !== null ? <strong className="text-[#0E1B2C]">{formatEuro(acquisto.stima)}</strong> : <span className="text-[#A8461F]">manca il prezzo</span>}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // Colore della scheda senza righe: si sceglie il materiale (di base il tessuto principale) e si scrive il consumo.
+  const rigaDaCompletare = (col: ColoreArt) => {
+    const k = chiaveColore(col);
+    const mat = materialeNuovo(col);
+    const isPz = mat?.unitaMisura === "pz";
+    return (
+      <div key={`nuovo-${k}`} className="border-t border-[#EFEBE2] py-1.5">
+        <div className={RIGA_COLS}>
+          <select value={mat?.id ?? ""} onChange={(e) => setNuoviMat((prev) => ({ ...prev, [k]: e.target.value }))}
+            aria-label={`Materiale del colore ${col.nome}`} className={`${inputCls} border-dashed`}>
+            {materialiDisponibili.map((m) => <option key={m.id} value={m.id}>{m.nome}{m.unitaMisura === "kg" ? " · al kg" : ""}</option>)}
+          </select>
+          <span className="flex items-center gap-1 h-11 border border-dashed border-[#C9A27A] rounded-[10px] bg-[#FFFBF5] px-3 focus-within:border-[#1F3A68]">
+            <input
+              type="text" inputMode="decimal" aria-label={`Consumo per capo del colore ${col.nome}`}
+              value={nuoviStr[k] ?? ""} onChange={(e) => setNuoviStr((prev) => ({ ...prev, [k]: e.target.value }))}
+              onBlur={() => aggiungiConsumoColore(col)} onKeyDown={(e) => { if (e.key === "Enter") aggiungiConsumoColore(col); }}
+              placeholder="0" className="w-full min-w-0 border-0 !shadow-none bg-transparent p-0 text-right font-mono text-[15px]"
+            />
+            <span className="text-[#5F6878] text-sm">{isPz ? "pz" : "m"}</span>
+          </span>
+          <span className="col-span-3 text-xs text-[#A8461F]">
+            Manca il consumo del {col.nome}: scegli il materiale e scrivi i metri
+          </span>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-4">
       {/* ── Costi interni ───────────────────────────────── */}
@@ -344,103 +483,22 @@ const TabProduzione = forwardRef<TabProduzioneHandle, Props>(function TabProduzi
                   <span>Materiale</span><span className="text-right">Consumo</span><span className="text-right">Prezzo</span><span className="text-right">€ / capo</span><span />
                 </div>
               )}
-              {consumi.map((c, i) => {
-                const mat = materialiDisponibili.find((m) => m.id === c.materialeId);
-                const unitario = calcolaCostoUnitarioConsumo(mat);
-                const isPz = mat?.unitaMisura === "pz";
-                const isKg = mat?.unitaMisura === "kg";
-                const kgPerM = mat ? calcolaKgPerMetroLineare(mat) : null;
-                const acquisto = mat ? calcolaAcquistoMateriale(mat, c.consumoPerCapo, totalePezzi) : null;
-                const colori = coloriMateriale(mat);
-                const delColore = coloreDellaRiga(c, i);
-                const doppione = doppioneDi(c, i);
-                const fuoriCartella = !!c.codiceColore && !colori.some((x) => x.codice === c.codiceColore);
+              {gruppi.map(({ col, righe }, gi) => {
+                const daCompletare = !!col && coloriSenzaConsumo.includes(col);
+                if (!righe.length && !daCompletare) return null;
                 return (
-                  <div key={i} className="border-t border-[#EFEBE2] py-1.5">
-                    <div className={RIGA_COLS}>
-                      <select value={c.materialeId} onChange={(e) => cambiaMateriale(i, e.target.value)} aria-label="Materiale" className={inputCls}>
-                        {materialiDisponibili.map((m) => <option key={m.id} value={m.id}>{m.nome}{m.unitaMisura === "kg" ? " · al kg" : ""}</option>)}
-                      </select>
-                      <span className="flex items-center gap-1 h-11 border border-[#D6D1C4] rounded-[10px] bg-white px-3 focus-within:border-[#1F3A68]">
-                        <input
-                          type="text" inputMode="decimal" aria-label={`Consumo per capo in ${isPz ? "pezzi" : "metri"}`}
-                          value={consumiStr[i] ?? ""} onChange={(e) => aggiornaConsumoStr(i, e.target.value)} onBlur={() => salva()}
-                          placeholder="0" className="w-full min-w-0 border-0 !shadow-none bg-transparent p-0 text-right font-mono text-[15px]"
-                        />
-                        <span className="text-[#5F6878] text-sm">{isPz ? "pz" : "m"}</span>
-                      </span>
-                      <span className="text-right font-mono text-sm text-[#4A5566]">
-                        {unitario > 0 ? `${formatEuro(unitario)}/${isPz ? "pz" : "m"}` : <span className="text-[#A8461F]">manca</span>}
-                      </span>
-                      <span className="text-right font-mono text-[15px] font-semibold">{formatEuro((c.consumoPerCapo || 0) * unitario)}</span>
-                      <button type="button" onClick={() => rimuoviConsumo(i)} aria-label={`Rimuovi ${c.nomeM || "materiale"}`}
-                        className="w-11 h-11 rounded-[10px] text-[#5F6878] hover:text-red-700 hover:bg-red-50 flex items-center justify-center">
-                        <Trash2 size={17} />
-                      </button>
-                    </div>
-                    {delColore && (
-                      <div className="mt-1 text-xs text-[#5F6878]">
-                        {delColore.ruolo} · <strong className="text-[#0E1B2C]">{delColore.nome}</strong>{delColore.codice ? ` col. ${delColore.codice}` : ""}
+                  <div key={col ? chiaveColore(col) : "altri"}>
+                    {conGruppi && (
+                      <div className={`${gi > 0 ? "mt-2" : ""} border-t border-[#E4E0D6] pt-2.5 pb-0.5 text-xs text-[#5F6878]`}>
+                        {col ? (
+                          <><strong className="text-[13px] text-[#0E1B2C]">{col.nome}</strong> · {col.ruolo.toLowerCase()}{col.codice ? ` · col. ${col.codice}` : ""}</>
+                        ) : (
+                          <strong className="text-[13px] text-[#0E1B2C]">Altri colori</strong>
+                        )}
                       </div>
                     )}
-                    {doppione && (
-                      <div className="mt-1 text-xs text-[#A8461F]">
-                        Riga doppia: {doppione.nome} ha già il suo consumo qui sopra. Scegli un altro colore o elimina la riga.
-                      </div>
-                    )}
-                    {!delColore && (colori.length > 0 || c.codiceColore) && (
-                      <label className="mt-1.5 flex items-center gap-2 text-xs text-[#5F6878]">
-                        Colore
-                        <select value={c.codiceColore ?? ""} onChange={(e) => cambiaColore(i, e.target.value)}
-                          aria-label={`Colore di ${c.nomeM || "materiale"}`} className={`${inputCls} !h-9 max-w-[320px] text-sm`}>
-                          <option value="">Colore base della scheda{scheda.coloreBase ? ` (${scheda.coloreBase})` : ""}</option>
-                          {colori.map((x) => (
-                            <option key={x.codice} value={x.codice}>
-                              {nomeScheda(x) || "Senza nome"} · col. {x.codice}{x.nome && x.nome !== nomeScheda(x) ? ` ${x.nome}` : ""}
-                            </option>
-                          ))}
-                          {fuoriCartella && <option value={c.codiceColore!}>{c.colore || "Colore"} · col. {c.codiceColore}</option>}
-                        </select>
-                      </label>
-                    )}
-                    {isKg && c.consumoPerCapo > 0 && kgPerM === null && (
-                      <div className="text-xs text-[#A8461F] mt-1">Inserisci peso e altezza nel materiale per il costo al metro</div>
-                    )}
-                    {acquisto && (
-                      <div className="text-xs text-[#5F6878] mt-1">
-                        {totalePezzi} capi{pezziStimati && " (stima dall'ordine)"}
-                        {acquisto.unita === "kg" && ` · ${num1(acquisto.metri!)} m = ${num1(acquisto.netto)} kg`}
-                        {acquisto.unita === "m" && ` · ${num1(acquisto.netto)} m`}
-                        {acquisto.unita !== "pz" && ` · +${SCARTO_ACQUISTO * 100}%`}
-                        {" → da comprare "}<strong className="text-[#0E1B2C]">{acquisto.daComprare} {acquisto.unita}</strong>
-                        {" · stima "}{acquisto.stima !== null ? <strong className="text-[#0E1B2C]">{formatEuro(acquisto.stima)}</strong> : <span className="text-[#A8461F]">manca il prezzo</span>}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-              {coloriSenzaConsumo.map((col) => {
-                const k = chiaveColore(col);
-                const isPz = principale?.unitaMisura === "pz";
-                return (
-                  <div key={k} className="border-t border-[#EFEBE2] py-1.5">
-                    <div className={RIGA_COLS}>
-                      <span className="text-sm">
-                        <span className="font-medium">{principale!.nome}</span>
-                        <span className="text-[#5F6878]"> · {col.ruolo.toLowerCase()} </span>
-                        <strong>{col.nome}</strong>{col.codice && <span className="text-[#5F6878]"> col. {col.codice}</span>}
-                      </span>
-                      <span className="flex items-center gap-1 h-11 border border-dashed border-[#C9A27A] rounded-[10px] bg-[#FFFBF5] px-3 focus-within:border-[#1F3A68]">
-                        <input
-                          type="text" inputMode="decimal" aria-label={`Consumo per capo del colore ${col.nome}`}
-                          value={nuoviStr[k] ?? ""} onChange={(e) => setNuoviStr((prev) => ({ ...prev, [k]: e.target.value }))}
-                          onBlur={() => aggiungiConsumoColore(col)} onKeyDown={(e) => { if (e.key === "Enter") aggiungiConsumoColore(col); }}
-                          placeholder="0" className="w-full min-w-0 border-0 !shadow-none bg-transparent p-0 text-right font-mono text-[15px]"
-                        />
-                        <span className="text-[#5F6878] text-sm">{isPz ? "pz" : "m"}</span>
-                      </span>
-                      <span className="col-span-3 text-xs text-[#A8461F]">Manca il consumo di questo colore</span>
-                    </div>
+                    {righe.map((i) => rigaMateriale(i))}
+                    {daCompletare && col && rigaDaCompletare(col)}
                   </div>
                 );
               })}
