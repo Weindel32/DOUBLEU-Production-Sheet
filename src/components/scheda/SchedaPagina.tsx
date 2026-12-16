@@ -109,6 +109,7 @@ export default async function SchedaPagina({ id, percorso }: { id: string; perco
     costoTaglio: n(scheda.costoTaglio),
     costoCucitura: n(scheda.costoCucitura),
     costoStampa: n(scheda.costoStampa),
+    costoAcquisto: n(scheda.costoAcquisto),
     costoRicamo: n(scheda.costoRicamo),
     prezzoVendita: n(scheda.prezzoVendita),
     noteRapide: n(scheda.noteRapide),
