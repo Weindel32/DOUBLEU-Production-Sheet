@@ -6,6 +6,7 @@ type SchedaCosti = {
   costoTaglio: number | null;
   costoCucitura: number | null;
   costoStampa: number | null;
+  costoAcquisto?: number | null;
   costoRicamo: number | null;
   costoLavorazione: number | null;
 };
@@ -24,6 +25,7 @@ export function riepilogoScheda(s: SchedaCosti, materiali: (MaterialeCostoInfo &
       accessori: parseJson(s.accessori, []),
       // Schede vecchie: solo il totale lavorazione, senza il dettaglio per voce.
       lavorazioni: lavSplit.some((v) => v !== null) ? lavSplit : [s.costoLavorazione],
+      acquisto: s.costoAcquisto,
     },
     materiali,
   );

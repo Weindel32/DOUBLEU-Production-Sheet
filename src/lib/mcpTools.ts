@@ -307,7 +307,7 @@ async function leggiScheda(args: Record<string, unknown>) {
   }
 
   r.push("\nCOSTO PER CAPO (prezzi attuali dei materiali)");
-  r.push(`- Materiali ${euro(costi.materiali)} · Accessori ${euro(costi.accessori)} · Lavorazioni ${euro(costi.lavorazioni)} · TOTALE ${euro(costi.totale)}`);
+  r.push(`- ${costi.acquisto ? `Capo acquistato ${euro(costi.acquisto)} · ` : ""}Materiali ${euro(costi.materiali)} · Accessori ${euro(costi.accessori)} · Lavorazioni ${euro(costi.lavorazioni)} · TOTALE ${euro(costi.totale)}`);
   const lav = [["Taglio", s.costoTaglio], ["Cucitura", s.costoCucitura], ["Stampa", s.costoStampa], ["Ricamo", s.costoRicamo]].filter(([, v]) => v) as [string, number][];
   if (lav.length) r.push(`- Lavorazioni: ${lav.map(([k, v]) => `${k} ${euro(v)}`).join(" · ")}`);
   if (s.prezzoVendita) {

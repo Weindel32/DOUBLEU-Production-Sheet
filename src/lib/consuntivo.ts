@@ -10,7 +10,7 @@ import type { Parte } from "@/lib/referenze";
  * "Cartamodello" è la stampa del piazzato: costo dell'ordine. "Sviluppo taglie" (taglie nuove, modelli nuovi)
  * è un investimento che resta: fuori dal margine operativo, dentro il margine dopo sviluppo.
  */
-export const FASI_SPESA = ["Sviluppo taglie", "Tessuto", "Accessori", "Cartamodello", "Taglio", "Confezione", "Stampa", "Ricamo", "Trasporti", "Altro"] as const;
+export const FASI_SPESA = ["Sviluppo taglie", "Tessuto", "Accessori", "Capi acquistati", "Cartamodello", "Taglio", "Confezione", "Stampa", "Ricamo", "Trasporti", "Altro"] as const;
 export type FaseSpesa = typeof FASI_SPESA[number];
 export const FASE_SVILUPPO: FaseSpesa = "Sviluppo taglie";
 
@@ -49,6 +49,8 @@ export function previstoPerCapo(s: SchedaPrevisto): Record<FaseSpesa, number> {
     "Sviluppo taglie": 0,
     Tessuto: s.costi.materiali,
     Accessori: s.costi.accessori,
+    // Capi comprati già fatti (LS24): prezzo d'acquisto per capo.
+    "Capi acquistati": s.costi.acquisto ?? 0,
     Cartamodello: 0,
     Taglio: s.costoTaglio ?? 0,
     Confezione: dettaglio ? s.costoCucitura ?? 0 : s.costoLavorazione ?? 0,

@@ -129,6 +129,8 @@ model Scheda {
   costoTaglio      Float?
   costoCucitura    Float?
   costoStampa      Float?
+  // Capo comprato già fatto (linea LS24): prezzo d'acquisto per capo
+  costoAcquisto    Float?
   costoRicamo      Float?
   prezzoVendita    Float?
 

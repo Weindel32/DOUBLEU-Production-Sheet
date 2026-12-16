@@ -312,6 +312,8 @@ export interface RiepilogoCosti {
   materiali: number;
   accessori: number;
   lavorazioni: number;
+  /** Capo comprato già fatto (schede stampa LS24). */
+  acquisto: number;
   totale: number;
 }
 
@@ -324,6 +326,7 @@ export function calcolaRiepilogoCosti(
     consumi: { materialeId: string; consumoPerCapo: number; costoUnitario?: number }[];
     accessori: { quantita: number; prezzoUnitario: number }[];
     lavorazioni: (number | null | undefined)[];
+    acquisto?: number | null;
   },
   materiali: (MaterialeCostoInfo & { id: string })[],
 ): RiepilogoCosti {
@@ -334,7 +337,8 @@ export function calcolaRiepilogoCosti(
   }, 0);
   const acc = input.accessori.reduce((sum, a) => sum + (a.quantita || 0) * (a.prezzoUnitario || 0), 0);
   const lav = input.lavorazioni.reduce<number>((sum, v) => sum + (v || 0), 0);
-  return { materiali: mat, accessori: acc, lavorazioni: lav, totale: mat + acc + lav };
+  const acq = input.acquisto || 0;
+  return { materiali: mat, accessori: acc, lavorazioni: lav, acquisto: acq, totale: mat + acc + lav + acq };
 }
 
 /** Prezzo di vendita che dà il margine indicato (in %) sul costo. */
