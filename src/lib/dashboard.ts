@@ -104,6 +104,8 @@ async function ordiniInLavorazione(salva = true) {
     const soloAcquistati = prodotte.length === 0 && acquistate.length > 0;
     const necessarie = prodotte.flatMap((r) => partiReferenza(r).map((p) => ({ r, p })));
     const scoperte = necessarie.filter(({ r, p }) => !parteCoperta(r, p, chiavi));
+    // Parti di capi acquistati ancora senza scheda stampa (facoltativa: serve se la stampa la fai tu).
+    const stampaDaFare = acquistate.flatMap((r) => partiReferenza(r).map((p) => ({ r, p }))).filter(({ r, p }) => !parteCoperta(r, p, chiavi)).length;
     const daCollegare = conStato.filter((x) => x.ref.tipo === "da-collegare");
     const orfane = conStato.filter((x) => x.ref.tipo === "non-piu-nell-ordine");
     // Bambino mancante accanto a un adulto già fatto: si crea dalla scheda adulto, che ha il pulsante.
@@ -188,6 +190,7 @@ async function ordiniInLavorazione(salva = true) {
       conTaglie, provvisorio, capi, orfane: orfane.length,
       acquistati: { referenze: acquistate.length, capi: capiAcquistati, linee: [...new Set(acquistate.map((r) => r.linea ?? "LS24"))], articoli: articoliAcquistati(acquistate) },
       soloAcquistati,
+      stampaDaFare,
       schede: valide.length,
       fornitore,
     };

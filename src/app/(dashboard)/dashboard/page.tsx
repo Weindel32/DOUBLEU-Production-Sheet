@@ -144,8 +144,17 @@ export default async function DashboardPage() {
                   </div>
 
                   {o.acquistati.referenze > 0 && (
-                    <div className="text-[12px] text-[#8A6A1F] font-semibold flex items-center gap-1.5 -mt-2">
-                      <PackageCheck size={14} /> + {o.acquistati.capi} capi {o.acquistati.linee.join(", ")} acquistati, fuori produzione
+                    <div className="flex items-center justify-between gap-2 -mt-2">
+                      <div className="text-[12px] text-[#8A6A1F] font-semibold flex items-center gap-1.5">
+                        <PackageCheck size={14} /> + {o.acquistati.capi} capi {o.acquistati.linee.join(", ")} acquistati, fuori produzione
+                      </div>
+                      {/* Ordine misto: la scheda stampa dei capi acquistati si crea da qui, con ordine e capo già scelti. */}
+                      {o.stampaDaFare > 0 && (
+                        <Link href={`/schede/nuova?ordine=${encodeURIComponent(o.id)}&stampa=1`}
+                          className="flex-shrink-0 h-9 px-3 rounded-lg border border-[#D9C48F] bg-[#F7F1E3] text-[12px] font-semibold text-[#5C4613] inline-flex items-center gap-1.5 hover:border-[#8A6A1F]">
+                          <FilePlus2 size={14} /> Crea scheda stampa
+                        </Link>
+                      )}
                     </div>
                   )}
 
@@ -186,7 +195,7 @@ export default async function DashboardPage() {
                   <div className="flex gap-2 mt-auto">
                     {/* Ordine di soli capi acquistati senza schede: l'elenco sarebbe vuoto, si va a crearne una per la stampa. */}
                     {o.soloAcquistati && o.schede === 0 ? (
-                      <Link href={`/schede/nuova?ordine=${encodeURIComponent(o.id)}`} className="flex-1 h-10 rounded-xl border border-[#D6D1C4] text-[13px] font-semibold text-[#0E1B2C] inline-flex items-center justify-center gap-1.5 hover:border-[#0E1B2C]/40">
+                      <Link href={`/schede/nuova?ordine=${encodeURIComponent(o.id)}&stampa=1`} className="flex-1 h-10 rounded-xl border border-[#D6D1C4] text-[13px] font-semibold text-[#0E1B2C] inline-flex items-center justify-center gap-1.5 hover:border-[#0E1B2C]/40">
                         <FilePlus2 size={15} /> Crea scheda stampa
                       </Link>
                     ) : (
