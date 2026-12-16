@@ -112,3 +112,19 @@ export function taglieDiverse(scheda: Record<string, number> | null | undefined,
 
 export const testoTaglie = (t: Record<string, number>) =>
   Object.entries(t).filter(([, q]) => q > 0).map(([k, q]) => `${k} ${q}`).join(" · ");
+
+/** "Polo senza bottoni · Adulto" → nome "Polo senza bottoni", genere dal suffisso quando è Uomo/Donna. */
+function datiReferenza(r: ReferenzaOrderApp) {
+  const [nome, suffisso] = (r.descrizione ?? r.categoria ?? "").split(" · ");
+  return { nome: nome.trim(), genere: suffisso === "Uomo" || suffisso === "Donna" ? suffisso : undefined };
+}
+
+/** Nome, categoria e genere che una referenza dell'ordine porta in una scheda nuova (form da computer e iPhone). */
+export function datiForm(f: { nomeArticolo: string; categoria: string; genere: string }, r: ReferenzaOrderApp, parte: Parte, categorie: string[]) {
+  const { nome, genere } = datiReferenza(r);
+  return {
+    nomeArticolo: nome ? (parte === "bambino" ? `${nome} Bambino` : nome) : f.nomeArticolo,
+    categoria: r.categoria && categorie.includes(r.categoria) ? r.categoria : f.categoria,
+    genere: parte === "bambino" ? (genere === "Donna" ? "Bambina" : "Junior") : genere ?? (GENERI_BAMBINO.includes(f.genere) ? "Unisex" : f.genere),
+  };
+}
