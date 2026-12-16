@@ -30,7 +30,17 @@ function datiReferenza(r: ReferenzaOrderApp) {
   return { nome: nome.trim(), genere: suffisso === "Uomo" || suffisso === "Donna" ? suffisso : undefined };
 }
 
-export default function NuovaSchedaForm({ tipoIniziale, modelloIniziale, modelli, costiEsistenti = {}, ordini = [], ordineIniziale = "", articoliConScheda = [] }: {
+/** Nome, categoria e genere che una referenza dell'ordine porta nel form. */
+function datiForm(f: { nomeArticolo: string; categoria: string; genere: string }, r: ReferenzaOrderApp, parte: Parte, categorie: string[]) {
+  const { nome, genere } = datiReferenza(r);
+  return {
+    nomeArticolo: nome ? (parte === "bambino" ? `${nome} Bambino` : nome) : f.nomeArticolo,
+    categoria: r.categoria && categorie.includes(r.categoria) ? r.categoria : f.categoria,
+    genere: parte === "bambino" ? (genere === "Donna" ? "Bambina" : "Junior") : genere ?? (GENERI_BAMBINO.includes(f.genere) ? "Unisex" : f.genere),
+  };
+}
+
+export default function NuovaSchedaForm({ tipoIniziale, modelloIniziale, modelli, costiEsistenti = {}, ordini = [], ordineIniziale = "", articoliConScheda = [], stampa = false }: {
   tipoIniziale: TipoScheda;
   modelloIniziale: string;
   modelli: ModelloBreve[];
@@ -41,14 +51,25 @@ export default function NuovaSchedaForm({ tipoIniziale, modelloIniziale, modelli
   ordineIniziale?: string;
   /** Parti di referenza (articolo + adulto/bambino) che hanno già una scheda: si segnano come fatte. */
   articoliConScheda?: string[];
+  /** Da "Crea scheda stampa": parte già scelta la prima referenza acquistata (LS24) ancora senza scheda. */
+  stampa?: boolean;
 }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const categorie = ordinaCategorie([...CATEGORIE, ...modelli.map((m) => m.categoria)]);
+  const ordineDiPartenza = ordini.find((o) => o.id === ordineIniziale);
+  // Scheda stampa: la prima parte di referenza acquistata senza scheda, se c'è.
+  const [referenzaStampa] = useState(() => stampa && ordineDiPartenza
+    ? ordineDiPartenza.referenze.filter((r) => r.acquistato)
+      .flatMap((r) => partiReferenza(r).map((parte) => ({ r, parte })))
+      .find(({ r, parte }) => !parteCoperta(r, parte, articoliConScheda)) ?? null
+    : null);
+
   const [form, setForm] = useState(() => {
     const m = trovaModello(modelli, modelloIniziale);
-    return {
+    const base = {
       tipo: tipoIniziale,
       codice: "",
       codiceModello: m?.codice ?? modelloIniziale,
@@ -58,13 +79,14 @@ export default function NuovaSchedaForm({ tipoIniziale, modelloIniziale, modelli
       vestibilita: "Regular Fit",
       genere: m ? genereDaFascia(m.fascia) : "Unisex",
     };
+    return referenzaStampa ? { ...base, ...datiForm(base, referenzaStampa.r, referenzaStampa.parte, categorie) } : base;
   });
   // Il nome proposto dal modello si aggiorna cambiando modello, ma solo finché non lo si riscrive a mano.
   const [nomeDalModello, setNomeDalModello] = useState(() => !!trovaModello(modelli, modelloIniziale));
   const [aggiungiModello, setAggiungiModello] = useState(true);
   const [ordineId, setOrdineId] = useState(() => (ordini.some((o) => o.id === ordineIniziale) ? ordineIniziale : ""));
   // Referenza dell'ordine scelta: la scheda nasce collegata, con le taglie dell'ordine se ci sono.
-  const [referenza, setReferenza] = useState<{ r: ReferenzaOrderApp; parte: Parte } | null>(null);
+  const [referenza, setReferenza] = useState<{ r: ReferenzaOrderApp; parte: Parte } | null>(referenzaStampa);
   const ordine = ordini.find((o) => o.id === ordineId);
   const clientiOrdini = [...new Set(ordini.map((o) => o.cliente))].sort((a, b) => a.localeCompare(b, "it"));
 
@@ -89,19 +111,12 @@ export default function NuovaSchedaForm({ tipoIniziale, modelloIniziale, modelli
   };
 
   const modelloNuovo = form.codiceModello.trim() !== "" && !trovaModello(modelli, form.codiceModello);
-  const categorie = ordinaCategorie([...CATEGORIE, ...modelli.map((m) => m.categoria)]);
 
   // Una referenza dell'ordine precompila nome, categoria e genere: il modello resta da scegliere.
   // La parte Bambino è un prodotto a sé: genere Junior (modelli Kids), Bambina se la referenza è da donna,
   // e solo le taglie bambino.
   const scegliReferenza = (r: ReferenzaOrderApp, parte: Parte) => {
-    const { nome, genere } = datiReferenza(r);
-    setForm((f) => ({
-      ...f,
-      nomeArticolo: nome ? (parte === "bambino" ? `${nome} Bambino` : nome) : f.nomeArticolo,
-      categoria: r.categoria && categorie.includes(r.categoria) ? r.categoria : f.categoria,
-      genere: parte === "bambino" ? (genere === "Donna" ? "Bambina" : "Junior") : genere ?? (GENERI_BAMBINO.includes(f.genere) ? "Unisex" : f.genere),
-    }));
+    setForm((f) => ({ ...f, ...datiForm(f, r, parte, categorie) }));
     setNomeDalModello(false);
     setReferenza({ r, parte });
   };
