@@ -56,7 +56,8 @@ export default async function EtichetteOrdinePage({ params }: { params: Promise<
       </div>
 
       <p className="text-sm text-[#5F6878]">
-        Un&apos;etichetta per capo. La composizione è quella di tutti i tessuti della scheda, come scritta in anagrafica materiali;
+        Un&apos;etichetta per capo. La composizione è quella del tessuto principale della scheda, come scritta in anagrafica materiali
+        (costine e strisce no; senza tessuto principale, il tessuto con più consumo);
         le taglie sono quelle della scheda, o dell&apos;ordine finché la scheda non le ha. Per i capi LS24 aggiungi nei consumi il tessuto della t-shirt con consumo 0.
         Spunta &quot;Stampate&quot; su ogni composizione quando la stampi: l&apos;attività dell&apos;ordine mostra solo quelle che restano e si chiude quando sono tutte fatte.
       </p>

@@ -1,5 +1,6 @@
 // Etichette di composizione da stampare in casa: una per capo, con taglia e composizione.
-// La composizione è quella di tutti i tessuti della scheda (anagrafica materiali), in ordine e senza doppioni;
+// La composizione è quella del tessuto principale della scheda (anagrafica materiali): costine, strisce e
+// altri tessuti secondari non vanno in etichetta. Senza tessuto principale, il tessuto con più consumo;
 // le taglie sono quelle della scheda o, finché non ci sono, quelle dell'ordine.
 // Le etichette uguali (stessa composizione) si sommano su tutto l'ordine, taglia per taglia.
 
@@ -20,7 +21,9 @@ export interface SchedaEtichetta {
   quantitaTaglia: Record<string, number> | null;
   /** Taglie della referenza nell'ordine (solo la parte della scheda: adulto o bambino). */
   taglieOrdine: Record<string, number> | null;
-  consumi: { materialeId: string }[];
+  consumi: { materialeId: string; consumoPerCapo?: number | null }[];
+  /** Nome del tessuto principale scelto nella scheda (anagrafica materiali). */
+  tessutoPrincipale?: string | null;
   /** Capo comprato già fatto (LS24). */
   acquistato?: boolean;
 }
@@ -63,18 +66,26 @@ export function ordinaTaglie(t: Record<string, number>): [string, number][] {
     .sort(([a], [b]) => pos(a) - pos(b) || a.localeCompare(b, "it"));
 }
 
-/** Composizioni dei tessuti della scheda, senza doppioni; `mancanti` = tessuti senza composizione in anagrafica. */
-export function composizioneScheda(consumi: { materialeId: string }[], materiali: MaterialeEtichetta[]) {
-  const righe: string[] = [];
-  const mancanti: MaterialeEtichetta[] = [];
-  for (const c of consumi) {
-    const m = materiali.find((x) => x.id === c.materialeId);
-    if (!m || m.tipo.trim().toLowerCase() !== "tessuto") continue;
-    const comp = m.composizione ? pulisci(m.composizione) : "";
-    if (!comp) { if (!mancanti.some((x) => x.id === m.id)) mancanti.push(m); continue; }
-    if (!righe.some((r) => r.toLowerCase() === comp.toLowerCase())) righe.push(comp);
+/**
+ * Composizione dell'etichetta: quella del tessuto principale; se la scheda non lo indica (o non è in
+ * anagrafica), quella del tessuto con più consumo per capo. `mancanti` = tessuto senza composizione in anagrafica.
+ */
+export function composizioneScheda(consumi: SchedaEtichetta["consumi"], materiali: MaterialeEtichetta[], tessutoPrincipale?: string | null) {
+  const nome = tessutoPrincipale?.trim().toLowerCase();
+  const principale = nome ? materiali.find((m) => m.nome.trim().toLowerCase() === nome) : undefined;
+  let scelto = principale;
+  if (!scelto) {
+    let max = -Infinity;
+    for (const c of consumi) {
+      const m = materiali.find((x) => x.id === c.materialeId);
+      if (!m || m.tipo.trim().toLowerCase() !== "tessuto") continue;
+      const q = Number(c.consumoPerCapo) || 0;
+      if (q > max) { max = q; scelto = m; }
+    }
   }
-  return { righe, mancanti };
+  if (!scelto) return { righe: [] as string[], mancanti: [] as MaterialeEtichetta[] };
+  const comp = scelto.composizione ? pulisci(scelto.composizione) : "";
+  return comp ? { righe: [comp], mancanti: [] as MaterialeEtichetta[] } : { righe: [] as string[], mancanti: [scelto] };
 }
 
 export function riepilogoEtichette(schede: SchedaEtichetta[], materiali: MaterialeEtichetta[]) {
@@ -87,7 +98,7 @@ export function riepilogoEtichette(schede: SchedaEtichetta[], materiali: Materia
     const proprie = ordinaTaglie(s.quantitaTaglia ?? {});
     const dallOrdine = proprie.length ? [] : ordinaTaglie(s.taglieOrdine ?? {});
     const taglie = proprie.length ? proprie : dallOrdine;
-    const { righe, mancanti } = composizioneScheda(s.consumi, materiali);
+    const { righe, mancanti } = composizioneScheda(s.consumi, materiali, s.tessutoPrincipale);
 
     if (!taglie.length) problemi.push({ nome, motivo: "mancano le taglie (né nella scheda né nell'ordine)", href });
     for (const m of mancanti)
@@ -97,7 +108,7 @@ export function riepilogoEtichette(schede: SchedaEtichetta[], materiali: Materia
         nome,
         motivo: s.acquistato
           ? "capo LS24 senza tessuto: aggiungi nei consumi il tessuto della t-shirt (consumo 0) per la composizione"
-          : "nessun tessuto nei consumi: composizione sconosciuta",
+          : "nessun tessuto principale né tessuti nei consumi: composizione sconosciuta",
         href: `${href}#sez-costi`,
       });
     // Senza taglie o senza composizione completa l'etichetta sarebbe sbagliata: resta fuori dal conto.

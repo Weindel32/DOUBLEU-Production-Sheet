@@ -12,7 +12,7 @@ function parseJson<T>(s: string | null, fallback: T): T {
 
 type RigaScheda = Parameters<typeof statoReferenza>[0] & {
   id: string; codice: string; nomeArticolo: string; posizione: number | null;
-  quantitaTaglia: string | null; consumoMateriale: string | null;
+  quantitaTaglia: string | null; consumoMateriale: string | null; tessutoPrincipale: string | null;
 };
 
 /** Etichette di composizione da stampare per un ordine: per composizione, divise per taglia. */
@@ -50,7 +50,8 @@ export function calcolaEtichette(ordineId: string, schedeRows: RigaScheda[], ord
     id: s.id, codice: s.codice, nomeArticolo: s.nomeArticolo,
     quantitaTaglia: parseJson(s.quantitaTaglia, null),
     taglieOrdine: ref.tipo === "collegata" ? ref.referenza.taglie : null,
-    consumi: parseJson<{ materialeId: string }[]>(s.consumoMateriale, []),
+    consumi: parseJson<{ materialeId: string; consumoPerCapo?: number | null }[]>(s.consumoMateriale, []),
+    tessutoPrincipale: s.tessutoPrincipale,
     acquistato: ref.tipo === "collegata" && ref.referenza.acquistato,
   })), materiali);
 
