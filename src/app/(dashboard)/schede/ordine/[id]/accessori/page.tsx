@@ -3,6 +3,9 @@ import Link from "next/link";
 import { ArrowLeft, AlertTriangle } from "lucide-react";
 import { accessoriOrdine } from "@/lib/accessoriServer";
 import { statoOrdine } from "@/lib/utils";
+import SpuntaBlocco from "@/components/ordine/SpuntaBlocco";
+import { blocchiOrdine, sincronizzaAttivitaOrdine } from "@/lib/attivitaAutomaticheServer";
+import { contoAccessori } from "@/lib/attivitaAutomatiche";
 
 const num = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 2 });
 
@@ -10,6 +13,9 @@ const num = (n: number) => n.toLocaleString("it-IT", { maximumFractionDigits: 2 
 export default async function AccessoriOrdinePage({ params }: { params: Promise<{ id: string }> }) {
   const ordineId = decodeURIComponent((await params).id);
   const { ordine, cliente, nSchede, gruppi, totale, problemi } = await accessoriOrdine(ordineId);
+  // Spunta per accessorio: si comprano anche in momenti diversi.
+  await sincronizzaAttivitaOrdine(ordine);
+  const stato = await blocchiOrdine(ordineId, "accessori", contoAccessori(gruppi));
   const base = `/schede/ordine/${encodeURIComponent(ordineId)}`;
   const cella = "px-3 py-2.5";
 
@@ -48,7 +54,8 @@ export default async function AccessoriOrdinePage({ params }: { params: Promise<
       <p className="text-sm text-[#5F6878]">
         Dalle righe &quot;Accessori&quot; dei costi di ogni scheda: pezzi per capo × capi della scheda (o dell&apos;ordine finché la scheda
         non ha le taglie). Stessa lunghezza e tono su tono: si conta solo il numero. Fuori i capi LS24 comprati già fatti, le etichette
-        (pagina Etichette) e il packaging. Quando li hai comprati, segna completata l&apos;attività &quot;Acquistare accessori&quot; dell&apos;ordine.
+        (pagina Etichette) e il packaging. Spunta &quot;Comprati&quot; su ogni accessorio quando lo compri: l&apos;attività dell&apos;ordine
+        mostra solo quelli che restano e si chiude quando sono tutti comprati.
       </p>
 
       {problemi.length > 0 && (
@@ -69,11 +76,15 @@ export default async function AccessoriOrdinePage({ params }: { params: Promise<
       ) : (
         <>
           <div className="grid gap-3 lg:grid-cols-2">
-            {gruppi.map((g) => (
+            {gruppi.map((g) => {
+              const b = stato?.blocchi.get(g.nome);
+              return (
               <section key={g.nome} className="bg-white border border-[#E4E0D6] rounded-2xl overflow-hidden">
-                <div className="px-5 py-3 border-b border-[#E4E0D6] bg-[#FBFAF7] flex items-baseline justify-between gap-3">
+                <div className="px-5 py-3 border-b border-[#E4E0D6] bg-[#FBFAF7] flex flex-wrap items-baseline justify-between gap-3">
                   <h2 className="font-display text-[17px] font-bold text-[#0E1B2C] min-w-0 truncate">{g.nome}</h2>
                   <span className="font-mono text-[15px] font-semibold text-[#0E1B2C] whitespace-nowrap">{g.totale} pz</span>
+                  {b && <div className="w-full"><SpuntaBlocco ordineId={ordineId} tipo="accessori" gruppo={b.gruppo} etichetta="Comprati" il={b.fatto?.il ?? null}
+                    mancano={b.mancano.length ? `+${b.mancano.reduce((t, [, d]) => t + d, 0)}` : null} /></div>}
                 </div>
                 <table className="w-full text-[15px]">
                   <thead>
@@ -102,7 +113,8 @@ export default async function AccessoriOrdinePage({ params }: { params: Promise<
                   </tbody>
                 </table>
               </section>
-            ))}
+              );
+            })}
           </div>
           <div className="flex flex-wrap items-baseline justify-end gap-x-3 text-[15px]">
             <span className="text-[#4A5566]">Da comprare</span>

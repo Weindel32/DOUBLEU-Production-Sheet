@@ -5,11 +5,17 @@ import { etichetteOrdine } from "@/lib/etichetteServer";
 import { ordinaTaglie } from "@/lib/etichette";
 import { statoOrdine } from "@/lib/utils";
 import PulsantePdf from "@/components/ui/PulsantePdf";
+import SpuntaBlocco from "@/components/ordine/SpuntaBlocco";
+import { blocchiOrdine, sincronizzaAttivitaOrdine } from "@/lib/attivitaAutomaticheServer";
+import { contoEtichette } from "@/lib/attivitaAutomatiche";
 
 /** Etichette di composizione da stampare in casa: per composizione, divise per taglia, su tutto l'ordine. */
 export default async function EtichetteOrdinePage({ params }: { params: Promise<{ id: string }> }) {
   const ordineId = decodeURIComponent((await params).id);
   const { ordine, cliente, nSchede, gruppi, totale, problemi } = await etichetteOrdine(ordineId);
+  // Spunta per composizione: stampate a blocchi, seguendo la produzione.
+  await sincronizzaAttivitaOrdine(ordine);
+  const stato = await blocchiOrdine(ordineId, "etichette", contoEtichette(gruppi));
   const base = `/schede/ordine/${encodeURIComponent(ordineId)}`;
   const cella = "px-3 py-2.5";
 
@@ -52,6 +58,7 @@ export default async function EtichetteOrdinePage({ params }: { params: Promise<
       <p className="text-sm text-[#5F6878]">
         Un&apos;etichetta per capo. La composizione è quella di tutti i tessuti della scheda, come scritta in anagrafica materiali;
         le taglie sono quelle della scheda, o dell&apos;ordine finché la scheda non le ha. Per i capi LS24 aggiungi nei consumi il tessuto della t-shirt con consumo 0.
+        Spunta &quot;Stampate&quot; su ogni composizione quando la stampi: l&apos;attività dell&apos;ordine mostra solo quelle che restano e si chiude quando sono tutte fatte.
       </p>
 
       {problemi.length > 0 && (
@@ -72,6 +79,8 @@ export default async function EtichetteOrdinePage({ params }: { params: Promise<
       ) : (
         gruppi.map((g) => {
           const taglie = g.taglie.map(([t]) => t);
+          const b = stato?.blocchi.get(g.composizione.join(" + "));
+          const mancano = b?.mancano.length ? b.mancano.map(([v, d]) => `${v.slice(v.lastIndexOf(" · ") + 3)} +${d}`).join(" · ") : null;
           return (
             <section key={g.composizione.join("|")} className="bg-white border border-[#E4E0D6] rounded-2xl overflow-hidden">
               <div className="px-5 py-3 border-b border-[#E4E0D6] bg-[#FBFAF7] flex flex-wrap items-start justify-between gap-3">
@@ -79,6 +88,7 @@ export default async function EtichetteOrdinePage({ params }: { params: Promise<
                   {g.composizione.map((c) => <div key={c} className="font-display text-[17px] font-bold text-[#0E1B2C]">{c}</div>)}
                 </div>
                 <span className="font-mono text-[15px] font-semibold text-[#0E1B2C] whitespace-nowrap">{g.totale} etichette</span>
+                {b && <div className="w-full"><SpuntaBlocco ordineId={ordineId} tipo="etichette" gruppo={b.gruppo} etichetta="Stampate" il={b.fatto?.il ?? null} mancano={mancano} /></div>}
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-[15px]" style={{ minWidth: 260 + taglie.length * 64 }}>
