@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { leggiAttivita } from "@/lib/attivita";
-import { contoSalvato } from "@/lib/attivitaAutomatiche";
+import { segnaTutto } from "@/lib/attivitaAutomatiche";
+import { cambiaFatte } from "@/lib/attivitaAutomaticheServer";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -10,15 +11,17 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   const { id } = await params;
   const letta = leggiAttivita(await req.json().catch(() => ({})), true);
   if ("errore" in letta) return NextResponse.json({ error: letta.errore }, { status: 400 });
-  const esiste = await prisma.attivita.findUnique({ where: { id }, select: { stato: true, completataIl: true, automatica: true, quantita: true } });
+  const esiste = await prisma.attivita.findUnique({ where: { id }, select: { stato: true, completataIl: true, automatica: true } });
   if (!esiste) return NextResponse.json({ error: "Attività non trovata" }, { status: 404 });
-  const dati: typeof letta.dati & { quantitaFatte?: string; riepilogo?: string } = { ...letta.dati };
+  const dati = { ...letta.dati };
   // Rimessa "completata" senza cambiare stato: resta la data di quando era stata completata.
   if (dati.stato === "completata" && esiste.stato === "completata") dati.completataIl = esiste.completataIl;
-  // Etichette stampate / accessori comprati: si ricorda quanto, per riaprirla se poi l'ordine ne chiede di più.
-  else if (dati.stato === "completata" && esiste.automatica) {
-    const conto = contoSalvato(esiste);
-    if (conto) Object.assign(dati, { quantitaFatte: JSON.stringify(conto.voci), riepilogo: conto.riepilogo });
+  // Etichette / accessori: la spunta segna fatti tutti i blocchi rimasti; toglierla li rimette tutti da fare.
+  else if (esiste.automatica && dati.stato && (dati.stato === "completata") !== (esiste.stato === "completata")) {
+    const tutti = dati.stato === "completata";
+    await cambiaFatte(id, (tipo, fatte, conto, oggi) => (tutti ? segnaTutto(tipo, fatte, conto, oggi) : {}));
+    // Stato e data li decide il conto; "In attesa" scelto a mano resta.
+    if (dati.stato !== "in_attesa") { delete dati.stato; delete dati.completataIl; }
   }
   const attivita = await prisma.attivita.update({ where: { id }, data: dati });
   return NextResponse.json(attivita);
