@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { clientiOrderApp, ordiniOrderApp } from "@/lib/orderApp";
 import { firmaDi, type StatoReferenza } from "@/lib/referenze";
-import { fasiAcquistato, leggiFasi } from "@/lib/fasi";
+import { fasiAcquistato, leggiFasi, type Fasi } from "@/lib/fasi";
 
 /**
  * Cliente locale collegato a un cliente dell'Order App: lo crea la prima volta, poi riusa sempre lo stesso.
@@ -50,6 +50,13 @@ export async function salvaFasiAcquistati(righe: { id: string; fasi: string | nu
           .catch((err) => console.error("Fasi scheda acquistata non salvate", id, err))
       : null;
   }));
+}
+
+/** Fasi delle schede chiuse dalla spedizione nell'Order App (vedi consegneSpedite): senza toccare updatedAt. */
+export async function salvaConsegneSpedite(righe: { id: string; fasi: Fasi }[]) {
+  await Promise.all(righe.map(({ id, fasi }) =>
+    prisma.$executeRaw`UPDATE "Scheda" SET "fasi" = ${JSON.stringify(fasi)} WHERE "id" = ${id}`
+      .catch((err) => console.error("Consegna scheda spedita non salvata", id, err))));
 }
 
 /** Firma dell'articolo dell'ordine, salvata con il collegamento: ritrova la referenza se l'Order App cambia l'id. */

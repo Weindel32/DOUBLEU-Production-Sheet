@@ -55,6 +55,21 @@ export function fasiAcquistato(fasi: Fasi): Fasi | null {
   return mancanti.length ? { ...fasi, ...Object.fromEntries(mancanti.map((f) => [f, SALTA])) } : null;
 }
 
+/**
+ * Articolo spedito dall'Order App il giorno indicato: la consegna si chiude quel giorno.
+ * Solo se la consegna è in corso o è l'unica fase rimasta: un articolo a metà lavorazione non si tocca.
+ * null se non c'è niente da cambiare.
+ */
+export function fasiSpedita(fasi: Fasi, giorno: string): Fasi | null {
+  if (!ISO.test(giorno)) return null;
+  const consegna = statoFase(fasi.consegna);
+  if (consegna.stato === "fatta" || consegna.stato === "salta") return null;
+  const altreFinite = FASI_PRODUZIONE.every((f) => f.id === "consegna" || ["fatta", "salta"].includes(statoFase(fasi[f.id]).stato));
+  if (consegna.stato !== "corso" && !altreFinite) return null;
+  const inizio = consegna.stato === "corso" && consegna.inizio <= giorno ? consegna.inizio : giorno;
+  return { ...fasi, consegna: { inizio, fine: giorno } };
+}
+
 export function leggiFasi(json: string | null | undefined): Fasi {
   if (!json) return {};
   try {

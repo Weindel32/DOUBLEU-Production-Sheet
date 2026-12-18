@@ -6,14 +6,14 @@ import { prisma } from "@/lib/prisma";
 import { ordiniOrderApp, type OrdineOrderApp } from "@/lib/orderApp";
 import { capiAcquisto, riepilogoAcquisti } from "@/lib/approvvigionamento";
 import { schedaAcquisto, etichettatoreColori } from "@/lib/approvvigionamentoServer";
-import { salvaRicollegamenti, salvaFasiAcquistati } from "@/lib/clientiOrderApp";
+import { salvaRicollegamenti, salvaFasiAcquistati, salvaConsegneSpedite } from "@/lib/clientiOrderApp";
 import { statoReferenza, capiScheda, taglieDiverse, chiaveParte, parteCoperta, partiReferenza, quotaReferenza, datiForm } from "@/lib/referenze";
-import { nomeReferenza } from "@/lib/orderApp";
+import { nomeReferenza, referenzaSpedita } from "@/lib/orderApp";
 import { riepilogoScheda } from "@/lib/costiScheda";
 import { CATEGORIE, MARGINE_MINIMO, TIPI_COSTO_DB } from "@/lib/utils";
 import { pianoProduzione } from "@/lib/produzione";
 import { statiFornitore } from "@/lib/ordineFornitore";
-import { GIORNI_SOLLECITO, avanzamento, leggiFasi, riepilogoFasi, tempoOrdine } from "@/lib/fasi";
+import { GIORNI_SOLLECITO, avanzamento, fasiAcquistato, fasiSpedita, leggiFasi, riepilogoFasi, tempoOrdine } from "@/lib/fasi";
 
 // Consegna parziale: una parte dei capi è ancora da fare, l'ordine resta in lavorazione.
 const STATI_ATTIVI = ["CONFERMATO", "IN PRODUZIONE", "CONSEGNA PARZIALE"];
@@ -63,6 +63,31 @@ const articoliAcquistati = (rr: { descrizione: string | null; categoria: string 
   [...new Set(rr.map((r) => nomeReferenza(r)).filter(Boolean))];
 
 /**
+ * Schede esecutive di articoli già spediti dall'Order App (anche in ordini ormai CONSEGNATO): la fase di consegna
+ * si chiude il giorno della spedizione, così la scheda risulta "Consegnato" senza segnarlo a mano.
+ * Aggiorna le fasi in memoria (la vista è subito giusta) e restituisce le schede da salvare.
+ */
+function consegneSpedite(ordini: OrdineOrderApp[], schede: { id: string; stato: string; fasi: string | null; ordineOrderAppId: string | null; articoloOrderAppId: string | null; firmaOrderApp?: string | null; genere?: string | null }[]) {
+  const perId = new Map(ordini.filter((o) => Object.keys(o.spedizioni).length).map((o) => [o.id, o]));
+  const daSalvare: { id: string; fasi: ReturnType<typeof leggiFasi> }[] = [];
+  for (const s of schede) {
+    const o = s.ordineOrderAppId ? perId.get(s.ordineOrderAppId) : undefined;
+    if (!o || s.stato !== "esecutiva") continue;
+    const ref = statoReferenza(s, o.referenze);
+    if (ref.tipo !== "collegata") continue;
+    const spedita = referenzaSpedita(o, ref.referenza);
+    if (!spedita) continue;
+    const fasi = leggiFasi(s.fasi);
+    const base = ref.referenza.acquistato ? fasiAcquistato(fasi) ?? fasi : fasi;
+    const nuove = fasiSpedita(base, spedita);
+    if (!nuove) continue;
+    s.fasi = JSON.stringify(nuove);
+    daSalvare.push({ id: s.id, fasi: nuove });
+  }
+  return daSalvare;
+}
+
+/**
  * Ordini in lavorazione con le loro schede: avanzamento, cose da fare, solleciti.
  * È la parte comune a Dashboard e Home del telefono, così i numeri sono gli stessi; non tocca i materiali.
  */
@@ -72,8 +97,11 @@ async function ordiniInLavorazione(salva = true) {
     prisma.scheda.findMany({ where: { tipo: { notIn: TIPI_COSTO_DB } }, orderBy: { updatedAt: "desc" } }),
   ]);
 
+  const consegne = consegneSpedite(ordini, schedeRows);
+
   const attivi = ordini
-    .filter((o) => !o.perso && STATI_ATTIVI.includes(o.stato ?? ""))
+    // Tutti gli articoli spediti: è consegnato anche se nell'Order App lo stato è rimasto indietro.
+    .filter((o) => !o.perso && STATI_ATTIVI.includes(o.stato ?? "") && !o.tuttoSpedito)
     .map((o) => ({ o, giorni: giorniAllaConsegna(o.consegna) }))
     // Prima chi consegna prima; senza data in fondo.
     .sort((a, b) => (a.giorni ?? Infinity) - (b.giorni ?? Infinity));
@@ -209,7 +237,7 @@ async function ordiniInLavorazione(salva = true) {
   });
 
   // Il connettore MCP legge e basta (salva = false): i ricollegamenti li fa l'app alla prossima apertura.
-  if (salva) await Promise.all([salvaRicollegamenti(ricollegamenti), salvaFasiAcquistati(ricollegamenti)]);
+  if (salva) await Promise.all([salvaRicollegamenti(ricollegamenti), salvaFasiAcquistati(ricollegamenti), salvaConsegneSpedite(consegne)]);
   return { ordini, schedeRows, attiviIds, preventivi, ordiniVista, azioni, schedeAttive };
 }
 

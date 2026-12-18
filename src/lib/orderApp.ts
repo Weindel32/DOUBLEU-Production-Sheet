@@ -116,6 +116,33 @@ export interface OrdineOrderApp {
   inizioProduzione: string | null;
   referenze: ReferenzaOrderApp[];
   vendita: VenditaOrdine;
+  /** Articoli spediti dall'Order App (registro spedizioni): id articolo → giorno dell'ultima spedizione (aaaa-mm-gg). */
+  spedizioni: Record<string, string>;
+  /** Tutti gli articoli dell'ordine risultano spediti: la produzione è finita anche se lo stato non è ancora CONSEGNATO. */
+  tuttoSpedito: boolean;
+}
+
+/** Giorno in cui è partita la referenza (aaaa-mm-gg): l'ultima spedizione dei suoi articoli, null se uno non è ancora partito. */
+export function referenzaSpedita(o: Pick<OrdineOrderApp, "spedizioni">, r: Pick<ReferenzaOrderApp, "ids">) {
+  const date = r.ids.map((id) => o.spedizioni[id]);
+  return date.length && date.every(Boolean) ? date.sort().pop()! : null;
+}
+
+/** gg/mm/aaaa → aaaa-mm-gg; null se non è una data. */
+function isoDaItaliana(d: string | null | undefined) {
+  const m = d?.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : null;
+}
+
+/** Registro spedizioni dell'ordine → id articolo → giorno dell'ultima spedizione che lo contiene. */
+function spedizioniOrdine(registro: OrdineRiga["deliveries"]) {
+  const out: Record<string, string> = {};
+  for (const d of Array.isArray(registro) ? registro : []) {
+    const giorno = isoDaItaliana(d?.date);
+    if (!giorno) continue;
+    for (const id of d.articles ?? []) if (!out[id] || out[id] < giorno) out[id] = giorno;
+  }
+  return out;
 }
 
 type Num = number | string | null;
@@ -130,6 +157,7 @@ type OrdineRiga = {
   id: string; client: string | null; client_id: string | null; date: string | null; status: string | null; lost: boolean | null;
   delivery_date: string | null; alert_days: number | null; production_days: number | null; production_start: string | null;
   pricing_mode: string | null; kit_quantity: number | null; iva_enabled: boolean | null; iva_rate: Num; discount_mode: string | null; discount_type: string | null; discount_value: Num; shipping: Num;
+  deliveries: { date?: string | null; articles?: string[] | null }[] | null;
 };
 
 /** Sconto di riga (kit o articolo): in percentuale si applica, altrimenti va verificato nell'Order App. */
@@ -278,7 +306,7 @@ function unisciUguali(righe: ReferenzaOrderApp[]): ReferenzaOrderApp[] {
 export async function ordiniOrderApp(): Promise<OrdineOrderApp[]> {
   const [ordini, kits, articoli, moduli] = await Promise.all([
     leggi<OrdineRiga>(
-      "orders?select=id,client,client_id,date,status,lost,delivery_date,alert_days,production_days,production_start,pricing_mode,kit_quantity,iva_enabled,iva_rate,discount_mode,discount_type,discount_value,shipping",
+      "orders?select=id,client,client_id,date,status,lost,delivery_date,alert_days,production_days,production_start,pricing_mode,kit_quantity,iva_enabled,iva_rate,discount_mode,discount_type,discount_value,shipping,deliveries",
     ),
     leggi<KitRiga>("kits?select=id,order_id,name,position,price,quantity,omaggio,discount_type,discount_value"),
     leggi<ArticoloRiga>(
@@ -299,7 +327,8 @@ export async function ordiniOrderApp(): Promise<OrdineOrderApp[]> {
   }
 
   return ordini
-    .map((o) => ({
+    .map((o) => ({ o, spedizioni: spedizioniOrdine(o.deliveries) }))
+    .map(({ o, spedizioni }) => ({
       id: o.id,
       clienteId: o.client_id,
       cliente: (o.client ?? "").trim() || "Senza cliente",
@@ -320,7 +349,9 @@ export async function ordiniOrderApp(): Promise<OrdineOrderApp[]> {
           codice: a.sp?.trim() || null, linea: a.line?.trim() || null, acquistato: articoloAcquistato(a.line),
           ...leggiTaglie(a.sizes_adult, a.sizes_kids),
         })))),
+      spedizioni,
     }))
+    .map((o) => ({ ...o, tuttoSpedito: o.referenze.length > 0 && o.referenze.every((r) => referenzaSpedita(o, r)) }))
     .sort((a, b) => chiaveData(b.data).localeCompare(chiaveData(a.data)) || b.id.localeCompare(a.id));
 }
 
