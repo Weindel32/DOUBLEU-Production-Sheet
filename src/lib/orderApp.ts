@@ -374,6 +374,12 @@ export const LINEE_ACQUISTATE = ["LS24"];
 export const articoloAcquistato = (linea: string | null | undefined) =>
   !!linea && LINEE_ACQUISTATE.some((l) => l.toLowerCase() === linea.trim().toLowerCase());
 
+/** Stati dell'Order App in cui l'ordine è in lavorazione (consegna parziale: una parte è ancora da fare). */
+export const STATI_IN_LAVORAZIONE = ["CONFERMATO", "IN PRODUZIONE", "CONSEGNA PARZIALE"];
+/** Ordine in lavorazione: confermato o in produzione, non perso, e non ancora tutto spedito. */
+export const inLavorazione = (o: Pick<OrdineOrderApp, "perso" | "stato" | "tuttoSpedito">) =>
+  !o.perso && STATI_IN_LAVORAZIONE.includes(o.stato ?? "") && !o.tuttoSpedito;
+
 /** Ordini su cui ha senso aprire nuove schede: non annullati né persi. */
 export const ordineAttivo = (o: OrdineOrderApp) => !o.perso && o.stato !== "ANNULLATO";
 

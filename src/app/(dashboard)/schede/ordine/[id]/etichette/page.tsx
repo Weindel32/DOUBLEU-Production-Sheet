@@ -41,6 +41,7 @@ export default async function EtichetteOrdinePage({ params }: { params: Promise<
           {chip("Acquisti", base, false)}
           {chip("Consuntivo", `${base}/consuntivo`, false)}
           {chip("Etichette", `${base}/etichette`, true)}
+          {chip("Accessori", `${base}/accessori`, false)}
         </div>
         {gruppi.length > 0 && (
           <PulsantePdf url={`/api/etichette/${encodeURIComponent(ordineId)}`} nomeFile={`Etichette ${ordineId}.pdf`}

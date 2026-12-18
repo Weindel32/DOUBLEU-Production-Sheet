@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { RiquadroAttivita } from "@/components/attivita/Attivita";
 import { elencoAttivitaSicuro } from "@/lib/attivitaServer";
+import { sincronizzaAttivitaOrdine } from "@/lib/attivitaAutomaticheServer";
 import { ArrowLeft, AlertTriangle } from "lucide-react";
 import SpeseOrdine from "@/components/ordine/SpeseOrdine";
 import SpuntaFase from "@/components/ordine/SpuntaFase";
@@ -17,6 +18,7 @@ const segno = (n: number, f: (n: number) => string) => `${n > 0 ? "+" : n < 0 ? 
 export default async function ConsuntivoOrdinePage({ params }: { params: Promise<{ id: string }> }) {
   const ordineId = decodeURIComponent((await params).id);
   const { ordine, cliente, nSchede, capiStimati, spese, chiusoIl, riepilogo: r, tessuto, vendita, margini, fasiAttive } = await consuntivoOrdine(ordineId);
+  await sincronizzaAttivitaOrdine(ordine);
   const attivita = (await elencoAttivitaSicuro({ ordineId }))?.filter((a) => !a.scheda) ?? null;
   const conIva = (prezzo: number) => (vendita && vendita.iva > 0 ? prezzo * (1 + vendita.iva / 100) : null);
   const senzaScheda = margini.reduce((t, m) => t + m.senzaScheda, 0);
@@ -61,6 +63,7 @@ export default async function ConsuntivoOrdinePage({ params }: { params: Promise
           {chip("Acquisti", base, false)}
           {chip("Consuntivo", `${base}/consuntivo`, true)}
           {chip("Etichette", `${base}/etichette`, false)}
+          {chip("Accessori", `${base}/accessori`, false)}
         </div>
       </div>
 

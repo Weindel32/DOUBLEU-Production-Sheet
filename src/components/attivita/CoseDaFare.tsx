@@ -298,7 +298,7 @@ export default function CoseDaFare({ attivita, ordini, azioni, ordiniScelta, var
       {s.errore && <p role="alert" className="text-[13px] text-red-700">{s.errore}</p>}
       {s.pannello?.attivita && (
         <Pannello attivita={s.pannello.attivita} oggi={oggi} onChiudi={() => s.setPannello(null)}
-          onSalva={(d) => s.salva(s.pannello!.attivita, d)} onElimina={() => s.elimina(s.pannello!.attivita!)} />
+          onSalva={(d) => s.salva(s.pannello!.attivita, d)} onElimina={s.pannello.attivita.automatica ? undefined : () => s.elimina(s.pannello!.attivita!)} />
       )}
       {nuova && (
         <Pannello attivita={null} oggi={oggi} onChiudi={() => setNuova(null)}

@@ -1,14 +1,19 @@
 import { prisma } from "@/lib/prisma";
-import { nomeReferenza, ordiniOrderApp } from "@/lib/orderApp";
+import { nomeReferenza, ordiniOrderApp, type OrdineOrderApp } from "@/lib/orderApp";
 import { ETICHETTA_PARTE, chiaveParte, parteCoperta, partiReferenza, quotaReferenza, statoReferenza } from "@/lib/referenze";
 import { chiaveOrderApp, confrontaSchede } from "@/lib/ordineSchede";
-import { riepilogoEtichette, ordinaTaglie, type ProblemaEtichette } from "@/lib/etichette";
+import { riepilogoEtichette, ordinaTaglie, type MaterialeEtichetta, type ProblemaEtichette } from "@/lib/etichette";
 import { TIPI_COSTO_DB } from "@/lib/utils";
 
 function parseJson<T>(s: string | null, fallback: T): T {
   if (!s) return fallback;
   try { return JSON.parse(s) as T; } catch { return fallback; }
 }
+
+type RigaScheda = Parameters<typeof statoReferenza>[0] & {
+  id: string; codice: string; nomeArticolo: string; posizione: number | null;
+  quantitaTaglia: string | null; consumoMateriale: string | null;
+};
 
 /** Etichette di composizione da stampare per un ordine: per composizione, divise per taglia. */
 export async function etichetteOrdine(ordineId: string) {
@@ -22,6 +27,16 @@ export async function etichetteOrdine(ordineId: string) {
     ordiniOrderApp(),
   ]);
   const ordine = ordini.find((o) => o.id === ordineId) ?? null;
+  return {
+    ordineId,
+    ordine,
+    cliente: ordine?.cliente ?? schedeRows.find((s) => s.cliente)?.cliente?.nome ?? null,
+    ...calcolaEtichette(ordineId, schedeRows, ordine, materiali),
+  };
+}
+
+/** Il conto delle etichette con schede, ordine e materiali già letti (serve anche alle attività automatiche). */
+export function calcolaEtichette(ordineId: string, schedeRows: RigaScheda[], ordine: OrdineOrderApp | null, materiali: MaterialeEtichetta[]) {
   const referenze = ordine?.referenze ?? null;
   const conStato = schedeRows.map((s) => ({ s, ref: statoReferenza(s, referenze) }));
   conStato.sort((a, b) => confrontaSchede(
@@ -56,9 +71,6 @@ export async function etichetteOrdine(ordineId: string) {
   });
 
   return {
-    ordineId,
-    ordine,
-    cliente: ordine?.cliente ?? schedeRows.find((s) => s.cliente)?.cliente?.nome ?? null,
     nSchede: valide.length,
     gruppi,
     totale,

@@ -8,15 +8,14 @@ import { capiAcquisto, riepilogoAcquisti } from "@/lib/approvvigionamento";
 import { schedaAcquisto, etichettatoreColori } from "@/lib/approvvigionamentoServer";
 import { salvaRicollegamenti, salvaFasiAcquistati, salvaConsegneSpedite } from "@/lib/clientiOrderApp";
 import { statoReferenza, capiScheda, taglieDiverse, chiaveParte, parteCoperta, partiReferenza, quotaReferenza, datiForm } from "@/lib/referenze";
-import { nomeReferenza, referenzaSpedita } from "@/lib/orderApp";
+import { inLavorazione, nomeReferenza, referenzaSpedita } from "@/lib/orderApp";
 import { riepilogoScheda } from "@/lib/costiScheda";
 import { CATEGORIE, MARGINE_MINIMO, TIPI_COSTO_DB } from "@/lib/utils";
 import { pianoProduzione } from "@/lib/produzione";
 import { statiFornitore } from "@/lib/ordineFornitore";
+import { sincronizzaAttivitaAutomatiche } from "@/lib/attivitaAutomaticheServer";
 import { GIORNI_SOLLECITO, avanzamento, fasiAcquistato, fasiSpedita, leggiFasi, riepilogoFasi, tempoOrdine } from "@/lib/fasi";
 
-// Consegna parziale: una parte dei capi è ancora da fare, l'ordine resta in lavorazione.
-const STATI_ATTIVI = ["CONFERMATO", "IN PRODUZIONE", "CONSEGNA PARZIALE"];
 /** Preavviso quando l'ordine non ne indica uno. */
 const PREAVVISO_DEFAULT = 7;
 
@@ -91,7 +90,7 @@ function consegneSpedite(ordini: OrdineOrderApp[], schede: { id: string; stato: 
  * Ordini in lavorazione con le loro schede: avanzamento, cose da fare, solleciti.
  * È la parte comune a Dashboard e Home del telefono, così i numeri sono gli stessi; non tocca i materiali.
  */
-async function ordiniInLavorazione(salva = true) {
+async function ordiniInLavorazione(salva = true, attivita = salva) {
   const [ordini, schedeRows] = await Promise.all([
     ordiniOrderApp(),
     prisma.scheda.findMany({ where: { tipo: { notIn: TIPI_COSTO_DB } }, orderBy: { updatedAt: "desc" } }),
@@ -101,7 +100,7 @@ async function ordiniInLavorazione(salva = true) {
 
   const attivi = ordini
     // Tutti gli articoli spediti: è consegnato anche se nell'Order App lo stato è rimasto indietro.
-    .filter((o) => !o.perso && STATI_ATTIVI.includes(o.stato ?? "") && !o.tuttoSpedito)
+    .filter(inLavorazione)
     .map((o) => ({ o, giorni: giorniAllaConsegna(o.consegna) }))
     // Prima chi consegna prima; senza data in fondo.
     .sort((a, b) => (a.giorni ?? Infinity) - (b.giorni ?? Infinity));
@@ -238,6 +237,8 @@ async function ordiniInLavorazione(salva = true) {
 
   // Il connettore MCP legge e basta (salva = false): i ricollegamenti li fa l'app alla prossima apertura.
   if (salva) await Promise.all([salvaRicollegamenti(ricollegamenti), salvaFasiAcquistati(ricollegamenti), salvaConsegneSpedite(consegne)]);
+  // Etichette da stampare e accessori da comprare: attività aperte o aggiornate su ogni ordine in lavorazione.
+  if (attivita) await sincronizzaAttivitaAutomatiche(attivi.map(({ o }) => o), schedeRows);
   return { ordini, schedeRows, attiviIds, preventivi, ordiniVista, azioni, schedeAttive };
 }
 
@@ -249,10 +250,11 @@ export async function datiHomeMobile() {
 
 /**
  * Cose da fare: ordini in lavorazione e cose calcolate dall'app (solleciti, schede mancanti…), senza
- * materiali e margini. Solo lettura (salva = false): aprire la lista non cambia nessuna scheda.
+ * materiali e margini. Aprire la lista non cambia nessuna scheda (salva = false).
  */
 export async function datiCoseDaFare() {
-  const { ordini, ordiniVista, azioni } = await ordiniInLavorazione(false);
+  // Non tocca le schede, ma allinea le attività automatiche: sono parte della lista.
+  const { ordini, ordiniVista, azioni } = await ordiniInLavorazione(false, true);
   return { ordini, ordiniVista, azioni: azioni.sort(perUrgenza) };
 }
 

@@ -35,7 +35,9 @@ function Titolo({ children, destra }: { children: React.ReactNode; destra?: Reac
 }
 
 export default async function DashboardPage() {
-  const [d, attivita] = await Promise.all([datiDashboard(), elencoAttivitaSicuro()]);
+  // In fila: il conto della dashboard apre o aggiorna le attività automatiche che l'elenco poi legge.
+  const d = await datiDashboard();
+  const attivita = await elencoAttivitaSicuro();
   const oggiAtt = oggiIso();
   const attOggi = (attivita ?? []).filter((a) => nelFiltro(a, "oggi", oggiAtt));
   const oggi = new Date().toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" });

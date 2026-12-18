@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { leggiAttivita } from "@/lib/attivita";
+import { contoSalvato } from "@/lib/attivitaAutomatiche";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -9,17 +10,25 @@ export async function PATCH(req: NextRequest, { params }: Ctx) {
   const { id } = await params;
   const letta = leggiAttivita(await req.json().catch(() => ({})), true);
   if ("errore" in letta) return NextResponse.json({ error: letta.errore }, { status: 400 });
-  const esiste = await prisma.attivita.findUnique({ where: { id }, select: { stato: true, completataIl: true } });
+  const esiste = await prisma.attivita.findUnique({ where: { id }, select: { stato: true, completataIl: true, automatica: true, quantita: true } });
   if (!esiste) return NextResponse.json({ error: "Attività non trovata" }, { status: 404 });
-  const dati = { ...letta.dati };
+  const dati: typeof letta.dati & { quantitaFatte?: string; riepilogo?: string } = { ...letta.dati };
   // Rimessa "completata" senza cambiare stato: resta la data di quando era stata completata.
   if (dati.stato === "completata" && esiste.stato === "completata") dati.completataIl = esiste.completataIl;
+  // Etichette stampate / accessori comprati: si ricorda quanto, per riaprirla se poi l'ordine ne chiede di più.
+  else if (dati.stato === "completata" && esiste.automatica) {
+    const conto = contoSalvato(esiste);
+    if (conto) Object.assign(dati, { quantitaFatte: JSON.stringify(conto.voci), riepilogo: conto.riepilogo });
+  }
   const attivita = await prisma.attivita.update({ where: { id }, data: dati });
   return NextResponse.json(attivita);
 }
 
 export async function DELETE(_: NextRequest, { params }: Ctx) {
   const { id } = await params;
+  // L'app la riaprirebbe al prossimo conto: se non serve, si segna completata.
+  if ((await prisma.attivita.findUnique({ where: { id }, select: { automatica: true } }))?.automatica)
+    return NextResponse.json({ error: "Attività creata dall'app: se non serve segnala completata" }, { status: 400 });
   await prisma.attivita.deleteMany({ where: { id } });
   return NextResponse.json({ ok: true });
 }

@@ -25,13 +25,22 @@ export interface AttivitaVista {
   cliente: string | null;
   /** Stato dell'ordine nell'Order App, se leggibile ora. */
   statoOrdine: string | null;
+  /** Creata dall'app sull'ordine ("etichette" | "accessori"); null = scritta a mano. */
+  automatica: string | null;
+  /** Per le automatiche: cosa stampare o comprare, ricalcolato dall'app. */
+  riepilogo: string | null;
 }
 
 /** Dove si apre la scheda o l'ordine collegato: pagine del telefono o del computer. */
 export type Variante = "mobile" | "desktop";
 
-export function hrefCollegamento(a: Pick<AttivitaVista, "scheda" | "ordineId">, v: Variante) {
+/** Pagina dell'ordine dove si vede il conto di un'attività automatica (solo da computer). */
+const PAGINE_AUTOMATICHE: Record<string, string> = { etichette: "etichette", accessori: "accessori" };
+
+export function hrefCollegamento(a: Pick<AttivitaVista, "scheda" | "ordineId"> & { automatica?: string | null }, v: Variante) {
   if (a.scheda) return v === "mobile" ? `/m/schede/${a.scheda.id}` : `/schede/${a.scheda.id}`;
+  if (a.ordineId && v === "desktop" && a.automatica && PAGINE_AUTOMATICHE[a.automatica])
+    return `/schede/ordine/${encodeURIComponent(a.ordineId)}/${PAGINE_AUTOMATICHE[a.automatica]}`;
   if (a.ordineId) return v === "mobile" ? `/m/attivita?ordine=${encodeURIComponent(a.ordineId)}` : `/schede/ordine/${encodeURIComponent(a.ordineId)}/consuntivo`;
   return null;
 }

@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import Link from "next/link";
-import { Plus, FileText, Search, ChevronRight, ShoppingCart, Receipt, Tag } from "lucide-react";
+import { Plus, FileText, Search, ChevronRight, ShoppingCart, Receipt, Tag, Package } from "lucide-react";
 import {
   formatData, STATI_SCHEDA, TIPI_COSTO_DB, formatEuro, totaleSviluppo,
   FASCE_MODELLO, FASCIA_STYLE, ordinaCategorie, statoOrdine,
@@ -380,6 +380,12 @@ export default async function ListaSchede({ vista, searchParams }: {
                     <Link href={`/schede/ordine/${encodeURIComponent(b.ordineId)}/etichette`}
                       className="h-10 px-3.5 rounded-lg border border-[#D6D1C4] text-[13px] font-semibold text-[#0E1B2C] inline-flex items-center gap-1.5 hover:border-[#0E1B2C]/40">
                       <Tag size={15} /> Etichette
+                    </Link>
+                  )}
+                  {b.ordineId && (
+                    <Link href={`/schede/ordine/${encodeURIComponent(b.ordineId)}/accessori`}
+                      className="h-10 px-3.5 rounded-lg border border-[#D6D1C4] text-[13px] font-semibold text-[#0E1B2C] inline-flex items-center gap-1.5 hover:border-[#0E1B2C]/40">
+                      <Package size={15} /> Accessori
                     </Link>
                   )}
                   {b.ordineId && (
