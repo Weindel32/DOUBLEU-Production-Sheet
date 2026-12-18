@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { NextRequest, NextResponse } from "next/server";
+import { aggiornaAttivitaDopo } from "@/lib/attivitaAutomaticheServer";
 import { normalizzaTipo, ACCESSORI_NUOVO_COSTO } from "@/lib/utils";
 import { generaCodice } from "@/lib/codici";
 import { datiOrdine, firmaArticoloOrdine, articoloOrdineAcquistato } from "@/lib/clientiOrderApp";
@@ -87,6 +88,7 @@ export async function POST(req: NextRequest) {
       },
       include: { cliente: true },
     });
+    aggiornaAttivitaDopo(scheda.ordineOrderAppId);
     return NextResponse.json(scheda, { status: 201 });
   } catch (error) {
     console.error("Errore creazione scheda:", error);

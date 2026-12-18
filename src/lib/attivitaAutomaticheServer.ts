@@ -2,7 +2,8 @@
 // Si apre una sola attività per tipo e ordine, solo sugli ordini in lavorazione.
 
 import { prisma } from "@/lib/prisma";
-import { inLavorazione, type OrdineOrderApp } from "@/lib/orderApp";
+import { after } from "next/server";
+import { inLavorazione, ordiniOrderApp, type OrdineOrderApp } from "@/lib/orderApp";
 import { calcolaEtichette } from "@/lib/etichetteServer";
 import { calcolaAccessori } from "@/lib/accessoriServer";
 import {
@@ -88,4 +89,17 @@ export async function blocchiOrdine(ordineId: string, tipo: TipoAutomatica, cont
   if (!a) return null;
   const bb = blocchi(tipo, conto, leggiFatte(tipo, a, oggiIso()));
   return { id: a.id, blocchi: new Map(bb.map((b) => [b.gruppo, b])) };
+}
+
+/**
+ * Dopo una modifica alle schede (salvataggio, nuova scheda, eliminazione): riallinea le attività automatiche
+ * degli ordini toccati a risposta già inviata, così il salvataggio non aspetta l'Order App.
+ */
+export function aggiornaAttivitaDopo(...ordineIds: (string | null | undefined)[]) {
+  const ids = [...new Set(ordineIds.filter((x): x is string => !!x))];
+  if (!ids.length) return;
+  after(async () => {
+    const ordini = await ordiniOrderApp().catch(() => []);
+    for (const id of ids) await sincronizzaAttivitaOrdine(ordini.find((o) => o.id === id) ?? null);
+  });
 }

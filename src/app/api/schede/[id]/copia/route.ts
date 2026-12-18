@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { NextRequest, NextResponse } from "next/server";
+import { aggiornaAttivitaDopo } from "@/lib/attivitaAutomaticheServer";
 import { generaCodice } from "@/lib/codici";
 import { normalizzaTipo } from "@/lib/utils";
 import { ordiniOrderApp, trovaReferenza } from "@/lib/orderApp";
@@ -57,6 +58,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         },
       },
     });
+    aggiornaAttivitaDopo(nuova.ordineOrderAppId);
     return NextResponse.json({ id: nuova.id, tipo: nuova.tipo }, { status: 201 });
   } catch (error) {
     console.error("Errore copia scheda:", error);
