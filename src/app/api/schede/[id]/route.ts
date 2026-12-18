@@ -1,6 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { NextRequest, NextResponse } from "next/server";
 import { datiOrdine, firmaArticoloOrdine } from "@/lib/clientiOrderApp";
+import { aggiornaAttivitaDopo } from "@/lib/attivitaAutomaticheServer";
+
+/** Campi che cambiano etichette o accessori da comprare dell'ordine. */
+const CAMPI_ATTIVITA = ["quantitaTaglia", "consumoMateriale", "accessori", "ordineOrderAppId", "articoloOrderAppId", "genere", "tipo"];
 
 export async function GET(_: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -17,6 +21,11 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   const body = await req.json();
 
   const data: Record<string, unknown> = { ...body };
+  // Ordine di prima: se la scheda cambia ordine, anche quello perde etichette e accessori.
+  const tocca = CAMPI_ATTIVITA.some((c) => body[c] !== undefined);
+  const ordinePrima = tocca && body.ordineOrderAppId !== undefined
+    ? (await prisma.scheda.findUnique({ where: { id }, select: { ordineOrderAppId: true } }))?.ordineOrderAppId
+    : null;
   // Nessun cliente = null: "" non esiste tra i clienti e il vincolo farebbe fallire l'aggiornamento.
   if (data.clienteId === "") data.clienteId = null;
   // Scegliere l'ordine dell'Order App assegna anche il suo cliente; togliere l'ordine lascia il cliente.
@@ -61,6 +70,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       data,
       include: { cliente: true, loghi: { include: { logo: true } }, materiali: { include: { materiale: true } } },
     });
+    if (tocca) aggiornaAttivitaDopo(scheda.ordineOrderAppId, ordinePrima);
     return NextResponse.json(scheda);
   } catch (error) {
     // P2002: vincolo di unicità (il codice scelto è già di un'altra scheda)
@@ -90,5 +100,6 @@ export async function DELETE(_: NextRequest, { params }: { params: Promise<{ id:
     }
   }
   await prisma.scheda.delete({ where: { id } });
+  aggiornaAttivitaDopo(scheda?.ordineOrderAppId);
   return NextResponse.json({ ok: true });
 }
