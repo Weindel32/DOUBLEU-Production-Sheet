@@ -4,6 +4,7 @@ import { ArrowLeft, AlertTriangle } from "lucide-react";
 import { accessoriOrdine } from "@/lib/accessoriServer";
 import { statoOrdine } from "@/lib/utils";
 import SpuntaBlocco from "@/components/ordine/SpuntaBlocco";
+import PulsantePdf from "@/components/ui/PulsantePdf";
 import { blocchiOrdine, sincronizzaAttivitaOrdine } from "@/lib/attivitaAutomaticheServer";
 import { contoAccessori } from "@/lib/attivitaAutomatiche";
 
@@ -49,6 +50,10 @@ export default async function AccessoriOrdinePage({ params }: { params: Promise<
           {chip("Etichette", `${base}/etichette`, false)}
           {chip("Accessori", `${base}/accessori`, true)}
         </div>
+        {gruppi.length > 0 && (
+          <PulsantePdf url={`/api/accessori/${encodeURIComponent(ordineId)}`} nomeFile={`Accessori ${ordineId}.pdf`}
+            etichetta="PDF accessori" className="w-full sm:w-auto" />
+        )}
       </div>
 
       <p className="text-sm text-[#5F6878]">
