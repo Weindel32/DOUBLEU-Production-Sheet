@@ -72,7 +72,7 @@ function Documento({ dati }: { dati: EtichetteOrdine }) {
             {problemi.map((p, i) => <Text key={i} style={[s.small, { color: C.warn }]}>{p.nome}: {p.motivo}</Text>)}
           </View>
         )}
-        <Text style={s.note}>Un&apos;etichetta per capo. Composizione dei tessuti come in anagrafica materiali; taglie della scheda o, se mancano, dell&apos;ordine.</Text>
+        <Text style={s.note}>Un&apos;etichetta per capo. Composizione del tessuto principale della scheda come in anagrafica materiali (costine e strisce no); taglie della scheda o, se mancano, dell&apos;ordine.</Text>
         <Piede testo={`Etichette ${ordineId}`} />
       </Page>
     </Document>
