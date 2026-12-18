@@ -418,6 +418,7 @@ function scadenzaTesto(a: AttivitaVista, oggi: string) {
 
 function rigaAttivita(a: AttivitaVista, oggi: string) {
   const righe = [`- [${etichettaStato(a.stato)}] ${a.titolo} · ${scadenzaTesto(a, oggi)}${a.completataIl ? ` · completata il ${dataIt(a.completataIl)}` : ""}`];
+  if (a.riepilogo) righe.push(`  ${a.automatica === "accessori" ? "Da comprare" : "Da stampare"} (calcolato dall'app): ${a.riepilogo.replace(/\s*\n\s*/g, " / ")}`);
   if (a.nota) righe.push(`  Nota: ${a.nota.replace(/\s*\n\s*/g, " / ")}`);
   const rif = [
     a.ordineId ? `ordine ${a.ordineId}${a.cliente ? ` · ${a.cliente}` : ""}${a.statoOrdine ? ` (${a.statoOrdine})` : ""}` : a.cliente,

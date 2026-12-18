@@ -249,6 +249,11 @@ model Attivita {
   schedaId         String?
   scheda           Scheda?   @relation(fields: [schedaId], references: [id], onDelete: Cascade)
   ordineOrderAppId String?
+  // Attività creata dall'app sull'ordine: "etichette" | "accessori" (null = scritta a mano)
+  automatica       String?
+  riepilogo        String? // cosa stampare/comprare, ricalcolato dall'app
+  quantita         String? // JSON {voce: quantità} attuali
+  quantitaFatte    String? // JSON {voce: quantità} al momento del completamento
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 

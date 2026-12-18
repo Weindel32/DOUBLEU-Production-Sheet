@@ -58,6 +58,8 @@ export async function elencoAttivita({ ordineId, schedaId, soloAperte = true }: 
         ordineId: idOrdine,
         cliente: ordine?.cliente ?? r.scheda?.cliente?.nome ?? (idOrdine ? clienteSchede.get(idOrdine) : undefined) ?? null,
         statoOrdine: ordine?.stato ?? null,
+        automatica: r.automatica,
+        riepilogo: r.riepilogo,
       };
     })
     .sort(perScadenza);
@@ -79,13 +81,12 @@ export async function elencoAttivitaSicuro(filtro: FiltroElenco = {}): Promise<A
  * Se l'Order App non risponde restano le attività scritte a mano.
  */
 export async function caricaCoseDaFare() {
-  const [attivita, prod] = await Promise.all([
-    elencoAttivitaSicuro(),
-    datiCoseDaFare().catch((err) => {
-      console.error("Produzione non leggibile per Cose da fare", err);
-      return null;
-    }),
-  ]);
+  // Prima la produzione: allinea le attività automatiche (etichette, accessori) che l'elenco poi legge.
+  const prod = await datiCoseDaFare().catch((err) => {
+    console.error("Produzione non leggibile per Cose da fare", err);
+    return null;
+  });
+  const attivita = await elencoAttivitaSicuro();
   const ordini: OrdineCdf[] = (prod?.ordiniVista ?? []).map((o) => ({
     id: o.id, cliente: o.cliente, consegna: o.consegna, giorni: o.giorni, capi: o.capi,
     avanzamento: o.avanzamentoFasi.tempo?.chiuso ? "" : o.avanzamentoFasi.riepilogo,

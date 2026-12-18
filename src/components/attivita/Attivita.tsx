@@ -39,7 +39,8 @@ export function Riga({ a, oggi, onSpunta, onApri, collegamento, variante, nascon
   const fatta = !aperta(a);
   const testoDove = dettaglio === undefined ? (collegamento ? testoCollegamento(a) : null) : dettaglio;
   const etichetta = fatta || !nascondiScadenza || a.stato === "in_attesa";
-  const href = collegamento ? hrefCollegamento(a, variante) : null;
+  // Etichette e accessori: anche dentro l'ordine si apre la pagina con il conto.
+  const href = collegamento || (a.automatica && variante === "desktop") ? hrefCollegamento(a, variante) : null;
   return (
     <li className="flex items-stretch">
       <button type="button" role="checkbox" aria-checked={fatta} onClick={onSpunta}
@@ -51,6 +52,7 @@ export function Riga({ a, oggi, onSpunta, onApri, collegamento, variante, nascon
       </button>
       <button type="button" onClick={onApri} className="flex-1 min-w-0 text-left py-3 pr-2 active:bg-[#0E1B2C]/5 hover:bg-[#FBFAF7]">
         <span className={`block text-[15px] font-semibold leading-snug ${fatta ? "line-through text-[#8A93A3]" : "text-[#0E1B2C]"}`}>{a.titolo}</span>
+        {a.riepilogo && <span className="block text-[13px] text-[#0E1B2C] leading-snug whitespace-pre-line">{a.riepilogo}</span>}
         {a.nota && <span className="block text-[13px] text-[#5F6878] leading-snug line-clamp-2 whitespace-pre-line">{a.nota}</span>}
         <span className="flex flex-wrap items-center gap-1.5 mt-1.5">
           {etichetta && <span className={`inline-flex items-center h-6 px-2 rounded-full text-[12px] font-semibold ${stileScadenza(a, oggi)}`}>{fatta ? "Completata" : testoScadenza(a.scadenza, oggi)}</span>}
@@ -61,7 +63,7 @@ export function Riga({ a, oggi, onSpunta, onApri, collegamento, variante, nascon
         </span>
       </button>
       {href && (
-        <Link href={href} aria-label={`Apri ${a.scheda ? "la scheda" : "l'ordine"}`}
+        <Link href={href} aria-label={`Apri ${a.scheda ? "la scheda" : a.automatica ? "il conto" : "l'ordine"}`}
           className="w-12 flex-shrink-0 flex items-center justify-center text-[#C9C3B5] hover:text-[#1F3A68] active:bg-[#0E1B2C]/5">
           <ChevronRight size={20} />
         </Link>
@@ -235,7 +237,7 @@ export function useAttivita(iniziali: AttivitaVista[], collegamento: { schedaId?
       const r = await chiama("/api/attivita", "POST", { ...dati, ...dove });
       setElenco((l) => [...l, {
         id: r.id, titolo: r.titolo, nota: r.nota, scadenza: r.scadenza, stato: r.stato, completataIl: null,
-        scheda: null, ordineId: dove.ordineId ?? null, cliente: ordine?.cliente ?? null, statoOrdine: null,
+        scheda: null, ordineId: dove.ordineId ?? null, cliente: ordine?.cliente ?? null, statoOrdine: null, automatica: null, riepilogo: null,
       }].sort(perScadenza));
     }
     router.refresh();
@@ -300,7 +302,7 @@ export function RiquadroAttivita({ iniziali, schedaId, ordineId, variante, titol
       {s.pannello && (
         <Pannello attivita={s.pannello.attivita} oggi={oggi} onChiudi={() => s.setPannello(null)}
           onSalva={(d) => s.salva(s.pannello!.attivita, d)}
-          onElimina={s.pannello.attivita ? () => s.elimina(s.pannello!.attivita!) : undefined} />
+          onElimina={s.pannello.attivita && !s.pannello.attivita.automatica ? () => s.elimina(s.pannello!.attivita!) : undefined} />
       )}
     </section>
   );
@@ -322,7 +324,7 @@ export function ElencoAttivita({ iniziali, variante }: { iniziali: AttivitaVista
       {s.errore && <p role="alert" className="text-[13px] text-red-700">{s.errore}</p>}
       {s.pannello?.attivita && (
         <Pannello attivita={s.pannello.attivita} oggi={oggi} onChiudi={() => s.setPannello(null)}
-          onSalva={(d) => s.salva(s.pannello!.attivita, d)} onElimina={() => s.elimina(s.pannello!.attivita!)} />
+          onSalva={(d) => s.salva(s.pannello!.attivita, d)} onElimina={s.pannello.attivita.automatica ? undefined : () => s.elimina(s.pannello!.attivita!)} />
       )}
     </div>
   );

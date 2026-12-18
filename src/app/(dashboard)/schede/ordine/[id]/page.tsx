@@ -2,7 +2,8 @@ export const dynamic = "force-dynamic";
 import Link from "next/link";
 import { RiquadroAttivita } from "@/components/attivita/Attivita";
 import { elencoAttivitaSicuro } from "@/lib/attivitaServer";
-import { ArrowLeft, AlertTriangle, Receipt, Tag } from "lucide-react";
+import { sincronizzaAttivitaOrdine } from "@/lib/attivitaAutomaticheServer";
+import { ArrowLeft, AlertTriangle, Package, Receipt, Tag } from "lucide-react";
 import PulsantePdf from "@/components/ui/PulsantePdf";
 import { acquistiOrdine } from "@/lib/approvvigionamentoServer";
 import { quantitaAcquisto } from "@/lib/approvvigionamento";
@@ -20,6 +21,7 @@ export default async function AcquistiOrdinePage({ params, searchParams }: {
   const ordineId = decodeURIComponent(id);
   const prezzi = (await searchParams).prezzi !== "0";
   const { ordine, cliente, nSchede, riepilogo } = await acquistiOrdine(ordineId);
+  await sincronizzaAttivitaOrdine(ordine);
   const attivita = (await elencoAttivitaSicuro({ ordineId }))?.filter((a) => !a.scheda) ?? null;
   const base = `/schede/ordine/${encodeURIComponent(ordineId)}`;
   const pdf = `/api/approvvigionamento/${encodeURIComponent(ordineId)}?prezzi=${prezzi ? 1 : 0}`;
@@ -62,6 +64,10 @@ export default async function AcquistiOrdinePage({ params, searchParams }: {
         <Link href={`${base}/etichette`}
           className="h-10 px-4 rounded-full border border-[#D6D1C4] bg-white text-sm font-semibold text-[#0E1B2C] inline-flex items-center gap-1.5 whitespace-nowrap hover:border-[#0E1B2C]/40">
           <Tag size={15} /> Etichette
+        </Link>
+        <Link href={`${base}/accessori`}
+          className="h-10 px-4 rounded-full border border-[#D6D1C4] bg-white text-sm font-semibold text-[#0E1B2C] inline-flex items-center gap-1.5 whitespace-nowrap hover:border-[#0E1B2C]/40">
+          <Package size={15} /> Accessori
         </Link>
         <PulsantePdf key={pdf} url={pdf} nomeFile={`${prezzi ? "Approvvigionamento" : "Lista acquisti"} ${ordineId}.pdf`}
           etichetta={`PDF ${prezzi ? "interno" : "lista acquisti"}`} className="w-full sm:w-auto" />
