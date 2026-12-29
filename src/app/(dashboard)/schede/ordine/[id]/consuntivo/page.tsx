@@ -4,7 +4,7 @@ import Link from "next/link";
 import { RiquadroAttivita } from "@/components/attivita/Attivita";
 import { elencoAttivitaSicuro } from "@/lib/attivitaServer";
 import { sincronizzaAttivitaOrdine } from "@/lib/attivitaAutomaticheServer";
-import { ArrowLeft, AlertTriangle } from "lucide-react";
+import { ArrowLeft, AlertTriangle, ChevronRight } from "lucide-react";
 import SpeseOrdine from "@/components/ordine/SpeseOrdine";
 import SpuntaFase from "@/components/ordine/SpuntaFase";
 import { consuntivoOrdine } from "@/lib/consuntivoServer";
@@ -17,7 +17,7 @@ const segno = (n: number, f: (n: number) => string) => `${n > 0 ? "+" : n < 0 ? 
 /** Consuntivo di un ordine: spese reali per fase contro il costo previsto dalle schede, e margine reale. */
 export default async function ConsuntivoOrdinePage({ params }: { params: Promise<{ id: string }> }) {
   const ordineId = decodeURIComponent((await params).id);
-  const { ordine, cliente, nSchede, capiStimati, spese, chiusoIl, riepilogo: r, tessuto, vendita, margini, fasiAttive } = await consuntivoOrdine(ordineId);
+  const { ordine, cliente, nSchede, capiStimati, spese, chiusoIl, riepilogo: r, tessuto, vendita, margini, fasiAttive, referenze } = await consuntivoOrdine(ordineId);
   await sincronizzaAttivitaOrdine(ordine);
   const attivita = (await elencoAttivitaSicuro({ ordineId }))?.filter((a) => !a.scheda) ?? null;
   const conIva = (prezzo: number) => (vendita && vendita.iva > 0 ? prezzo * (1 + vendita.iva / 100) : null);
@@ -27,6 +27,10 @@ export default async function ConsuntivoOrdinePage({ params }: { params: Promise
   const base = `/schede/ordine/${encodeURIComponent(ordineId)}`;
   const righe = r.righe.filter((x) => x.previsto > 0 || x.speso > 0);
   const cella = "px-3 py-2.5";
+  const refConCosto = referenze.filter((x) => x.capi > 0);
+  const totaleReferenze = refConCosto.reduce((t, x) => t + x.totale, 0);
+  // Stesse colonne per la riga della referenza e per le sue voci, così il dettaglio si legge in colonna.
+  const COLS_REF = "grid grid-cols-[minmax(0,2.4fr)_minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1.1fr)_48px] gap-3 items-baseline";
 
   const chip = (label: string, href: string, attivo: boolean) => (
     <Link href={href} aria-current={attivo ? "page" : undefined}
@@ -166,6 +170,78 @@ export default async function ConsuntivoOrdinePage({ params }: { params: Promise
               {" · "}Senza fattura <span className="font-mono text-[#0E1B2C]">{formatEuro(r.senzaFattura)}</span>
             </div>
           )}
+        </section>
+      )}
+
+      {refConCosto.length > 0 && (
+        <section className="bg-white border border-[#E4E0D6] rounded-2xl overflow-hidden">
+          <div className="px-4 pt-3 pb-2 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-display text-[17px] font-bold text-[#0E1B2C]">Costo per referenza</h2>
+            <span className="text-xs text-[#5F6878]">previsto dalle schede · apri una referenza per il dettaglio del costo</span>
+          </div>
+          <div className="overflow-x-auto">
+            <div className="min-w-[640px]">
+              <div className={`${COLS_REF} px-4 py-2 border-y border-[#E4E0D6] bg-[#FBFAF7] text-[13px] text-[#5F6878]`}>
+                <span>Referenza</span><span className="text-right">Pezzi</span><span className="text-right">€ / capo</span><span className="text-right">Totale</span><span className="text-right">%</span>
+              </div>
+              {refConCosto.map((x) => {
+                const mancanti = x.voci.filter((v) => v.manca);
+                return (
+                  <details key={x.id} className="group border-b border-[#EFEBE2] last:border-0">
+                    <summary className={`${COLS_REF} px-4 py-2.5 cursor-pointer list-none [&::-webkit-details-marker]:hidden hover:bg-[#FBFAF7]`}>
+                      <span className="min-w-0 flex items-baseline gap-1.5">
+                        <ChevronRight size={14} className="flex-shrink-0 self-center text-[#5F6878] transition-transform group-open:rotate-90" />
+                        <span className="min-w-0">
+                          <span className="font-semibold text-[#0E1B2C]">{x.nomeArticolo}</span>
+                          <span className="block text-xs text-[#5F6878] truncate">
+                            {[x.codiceModello, x.codice].filter(Boolean).join(" · ")}
+                            {mancanti.length > 0 && <span className="text-[#A8461F]"> · costo da completare</span>}
+                          </span>
+                        </span>
+                      </span>
+                      <span className="text-right font-mono text-[#4A5566]">{x.capi}{x.stimati && <span className="block text-xs font-sans text-[#5F6878]">stimati</span>}</span>
+                      <span className="text-right font-mono text-[#4A5566]">{x.costoCapo > 0 ? formatEuro(x.costoCapo) : "—"}</span>
+                      <span className="text-right font-mono font-semibold text-[#0E1B2C]">{x.totale > 0 ? formatEuro(x.totale) : "—"}</span>
+                      <span className="text-right font-mono text-xs text-[#5F6878]">{totaleReferenze > 0 && x.totale > 0 ? `${Math.round((x.totale / totaleReferenze) * 100)}%` : ""}</span>
+                    </summary>
+                    <div className="px-4 pb-3 pt-1 bg-[#FBFAF7]">
+                      {x.voci.length === 0 ? (
+                        <p className="text-sm text-[#5F6878] py-1">Nessun costo inserito nella scheda.</p>
+                      ) : x.voci.map((v, i) => {
+                        const dettaglio = v.fase === "Confezione" ? x.produttore || "fasonista non indicato" : v.dettaglio;
+                        const tot = v.perCapo * x.capi;
+                        const manca = v.manca && v.perCapo <= 0;
+                        return (
+                          <div key={`${v.fase}${v.nome}${i}`} className={`${COLS_REF} py-1.5 text-sm border-t border-[#EFEBE2] first:border-0`}>
+                            <span className="min-w-0 pl-5">
+                              <span className="text-[#0E1B2C]">{v.nome}</span>
+                              {v.fase === "Tessuto" && <span className="text-xs text-[#5F6878]"> · materiale</span>}
+                              {dettaglio && <span className="block text-xs text-[#5F6878] truncate" title={dettaglio}>{dettaglio}</span>}
+                            </span>
+                            <span className="text-right font-mono text-[13px] text-[#4A5566]">{v.quantita ?? `${x.capi} pz`}</span>
+                            <span className="text-right font-mono text-[13px] text-[#4A5566]">{manca ? <span className="text-[#A8461F]">manca</span> : formatEuro(v.perCapo)}</span>
+                            <span className="text-right font-mono text-[13px] text-[#0E1B2C]">{manca ? "—" : formatEuro(tot)}</span>
+                            <span className="text-right font-mono text-xs text-[#5F6878]">{x.totale > 0 && tot > 0 ? `${Math.round((tot / x.totale) * 100)}%` : ""}</span>
+                          </div>
+                        );
+                      })}
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 mt-1 border-t border-[#E4E0D6] text-xs">
+                        <span className="text-[#A8461F]">{mancanti.length > 0 && <>Da completare: {mancanti.map((v) => v.nome).join(", ")}.</>}</span>
+                        <Link href={`/schede/${encodeURIComponent(x.id)}`} className="font-semibold text-[#1F3A68] underline underline-offset-2">Apri la scheda</Link>
+                      </div>
+                    </div>
+                  </details>
+                );
+              })}
+              <div className={`${COLS_REF} px-4 py-2.5 border-t border-[#E4E0D6] bg-[#FBFAF7] font-semibold`}>
+                <span>Totale</span>
+                <span className="text-right font-mono">{refConCosto.reduce((t, x) => t + x.capi, 0)}</span>
+                <span />
+                <span className="text-right font-mono">{formatEuro(totaleReferenze)}</span>
+                <span />
+              </div>
+            </div>
+          </div>
         </section>
       )}
 

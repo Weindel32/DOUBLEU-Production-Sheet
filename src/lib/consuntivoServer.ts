@@ -2,7 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { ordiniOrderApp } from "@/lib/orderApp";
 import { capiAcquisto, riepilogoAcquisti, type SchedaAcquisto } from "@/lib/approvvigionamento";
 import { schedaAcquisto } from "@/lib/approvvigionamentoServer";
-import { riepilogoScheda } from "@/lib/costiScheda";
+import { riepilogoScheda, vociScheda } from "@/lib/costiScheda";
 import { confrontoTessuto, marginiVendita, previstoPerCapo, riepilogoConsuntivo, type FabbisognoTessuto } from "@/lib/consuntivo";
 import { chiaveParte, statoReferenza } from "@/lib/referenze";
 import { TIPI_COSTO_DB } from "@/lib/utils";
@@ -51,6 +51,16 @@ export async function consuntivoOrdine(ordineId: string) {
       for (const id of stato.referenza.ids) costoPerArticolo.set(chiaveParte(id, stato.parte), costi.totale);
     return [{ ...s, capi, stimati, costi }];
   });
+  // Costo previsto di ogni referenza con il dettaglio per voce, come nella scheda: per una lettura rapida.
+  const referenze = schede
+    .map((s) => {
+      const voci = vociScheda(s, materiali, s.capi);
+      return {
+        id: s.id, codice: s.codice, codiceModello: s.codiceModello, nomeArticolo: s.nomeArticolo, produttore: s.produttore,
+        capi: s.capi, stimati: s.stimati, voci, costoCapo: s.costi.totale, totale: s.costi.totale * s.capi,
+      };
+    })
+    .sort((a, b) => b.totale - a.totale);
 
   // Tessuto che si prevedeva di comprare, per unità: serve solo se le spese hanno la quantità.
   const fabbisogno: FabbisognoTessuto[] = [];
@@ -79,6 +89,7 @@ export async function consuntivoOrdine(ordineId: string) {
     vendita: ordine?.vendita ?? null,
     margini: ordine ? marginiVendita(ordine.vendita, (id, parte) => costoPerArticolo.get(chiaveParte(id, parte)) ?? null) : [],
     tessuto: confrontoTessuto(spese, fabbisogno),
+    referenze,
   };
 }
 
