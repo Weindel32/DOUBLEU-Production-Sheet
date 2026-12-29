@@ -1,4 +1,5 @@
 import { calcolaRiepilogoCosti, type RiepilogoCosti, type MaterialeCostoInfo } from "@/lib/utils";
+import { vociCosto, type VoceCosto } from "@/lib/costoReferenza";
 
 type SchedaCosti = {
   consumoMateriale: string | null;
@@ -29,4 +30,23 @@ export function riepilogoScheda(s: SchedaCosti, materiali: (MaterialeCostoInfo &
     },
     materiali,
   );
+}
+
+/** Voci del costo per capo di una scheda letta dal database: le stesse della scheda e del PDF interno. */
+export function vociScheda(
+  s: SchedaCosti,
+  materiali: (MaterialeCostoInfo & { id: string; nome: string; fornitore?: string | null })[],
+  pezzi: number,
+): VoceCosto[] {
+  // Schede vecchie col solo totale lavorazione: va in Confezione.
+  const dettaglio = [s.costoTaglio, s.costoCucitura, s.costoStampa, s.costoRicamo].some((v) => v !== null);
+  return vociCosto({
+    consumi: parseJson(s.consumoMateriale, []),
+    accessori: parseJson(s.accessori, []),
+    taglio: s.costoTaglio,
+    cucitura: dettaglio ? s.costoCucitura : s.costoLavorazione,
+    stampa: s.costoStampa,
+    ricamo: s.costoRicamo,
+    acquisto: s.costoAcquisto,
+  }, materiali, pezzi);
 }
