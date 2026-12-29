@@ -213,6 +213,7 @@ model SpesaOrdine {
   riferimento      String? // n° fattura o DDT
   quantita         Float? // solo Tessuto, facoltativa: quantità comprata, per prezzo medio e confronto col fabbisogno
   unita            String? // "kg" | "m", con la quantità
+  aCaricoCliente   Boolean  @default(false) // solo Trasporti: spedizione a carico del cliente. La scrive Kit Builder (Analisi ordine), qui non si usa
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
 
