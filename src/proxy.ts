@@ -9,6 +9,8 @@ export async function proxy(req: NextRequest) {
   if (PUBBLICI.includes(pathname)) return NextResponse.next();
   // Connettore MCP (Claude, ChatGPT): niente cookie, si autentica da sé con il codice di accesso.
   if (pathname === "/api/mcp" || pathname.startsWith("/api/mcp/")) return NextResponse.next();
+  // Margini per l'Order App: niente cookie, controlla la sessione dell'utente dell'Order App.
+  if (pathname === "/api/margini") return NextResponse.next();
 
   if (await sessioneValida(req.cookies.get(COOKIE_SESSIONE)?.value)) return NextResponse.next();
 
